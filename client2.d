@@ -1,14 +1,10 @@
-/* client2.d — клиент: ListView со списком контактов из contacts.csv через libcsv
+/* client2.d — клиент: ListView со списком контактов из микросервиса contact
  *
- * При клике по строке контакта:
- *   - выделяет строку
- *   - запускает ./app_client3 с выбранным именем и телефоном (через fork + execl)
+ * Подключается к CONTACT_SOCK_PATH, получает снимок контактов (LIST) и
+ * слушает push-события CONTACT_CHANGED. При изменении списка перестраивает
+ * ListView без прямого чтения contact.csv.
  *
- * Зависимости (Debian 13):
- *   sudo apt install libcsv-dev
- *
- * Сборка:
- *   ldc2 -betterC -Os ... client2.d cimports.c -o app_client2 -lcsv -lrt
+ * При клике по кнопке «Добавить» запускает ./app_client4 (через fork + execl).
  */
 
 module client2;
@@ -26,25 +22,25 @@ enum float ADD_BTN_MARGIN = 16.0f;
 enum float HEADER_H     = 120.0f;
 enum float LV_Y         = HEADER_H;
 
+enum size_t CONTACT_RX_CAP =
+    ContactListHeader.sizeof + cast(size_t)CONTACT_MAX * ContactWire.sizeof + 1024;
+
 struct Contact {
     char[64] name;
     char[32] phone;
     char[104] display;
 }
 
-struct CsvParseCtx {
-    Contact* list;
-    int      count;
-    int      max_count;
-    int      col;
-    int      row_num;
-    char[64] cur_name;
-    char[32] cur_phone;
-}
-
 static Contact[MAX_CONTACTS] g_contacts;
 static const(char)*[MAX_CONTACTS] g_contact_ptrs;
 static int g_contact_count = 0;
+
+/* Состояние подключения к микросервису контактов */
+static int g_contact_fd = -1;
+static uint8_t[CONTACT_RX_CAP] g_contact_rx;
+static size_t g_contact_rx_len = 0;
+static uint64_t g_contact_version = 0;
+static uint64_t g_contact_retry_at = 0;
 
 /* Запуск экрана вызова (client3) с передачей имени и телефона */
 private void launch_call_screen(const(char)* name, const(char)* phone) {
@@ -64,36 +60,19 @@ private void launch_call_screen(const(char)* name, const(char)* phone) {
 }
 
 /* Запуск формы добавления контакта (client4) */
-private void launch_add_contact_screen(const(char)* csv_path) {
+private void launch_add_contact_screen() {
     pid_t pid = fork();
     if (pid < 0) {
         perror("[Client2] fork");
         return;
     }
     if (pid == 0) {
-        execl(CLIENT4_BIN_PATH.ptr, "app_client4", csv_path, cast(const(char)*)null);
+        execl(CLIENT4_BIN_PATH.ptr, "app_client4", cast(const(char)*)null);
         perror("[Client2] execl app_client4");
         _exit(127);
     }
     fprintf(stderr, "[Client2] Запущен %s (PID %d)\n",
             CLIENT4_BIN_PATH.ptr, cast(int)pid);
-}
-
-/* Коллбэк libcsv: вызывается при завершении чтения одного поля */
-private extern(C) void on_field(void* s, size_t len, void* data) {
-    CsvParseCtx* ctx = cast(CsvParseCtx*)data;
-    const(char)* str = cast(const(char)*)s;
-
-    if (ctx.col == 0) {
-        size_t n = len < ctx.cur_name.length - 1 ? len : ctx.cur_name.length - 1;
-        memcpy(ctx.cur_name.ptr, str, n);
-        ctx.cur_name[n] = '\0';
-    } else if (ctx.col == 1) {
-        size_t n = len < ctx.cur_phone.length - 1 ? len : ctx.cur_phone.length - 1;
-        memcpy(ctx.cur_phone.ptr, str, n);
-        ctx.cur_phone[n] = '\0';
-    }
-    ctx.col++;
 }
 
 /* Удалить из номера всё, кроме цифр, и отформатировать как N-NNN-NNN-NN-NN.
@@ -144,88 +123,139 @@ private void format_phone_tail(const(char)* formatted, char* dst, size_t dst_siz
     }
 }
 
-/* Коллбэк libcsv: вызывается при завершении строки */
-private extern(C) void on_row(int c, void* data) {
-    CsvParseCtx* ctx = cast(CsvParseCtx*)data;
-    ctx.row_num++;
-
-    if (ctx.col > 0 && ctx.count < ctx.max_count) {
-        int is_header = (ctx.row_num == 1) &&
-                        (strcasecmp(ctx.cur_name.ptr, "имя") == 0 ||
-                         strcasecmp(ctx.cur_name.ptr, "name") == 0);
-
-        if (!is_header && ctx.cur_name[0] != '\0') {
-            Contact* item = &ctx.list[ctx.count];
-            snprintf(item.name.ptr, item.name.length, "%s", ctx.cur_name.ptr);
-            format_phone(ctx.cur_phone.ptr, item.phone.ptr, item.phone.length);
-
-            if (item.phone[0] != '\0') {
-                char[16] tail;
-                format_phone_tail(item.phone.ptr, tail.ptr, tail.length);
-                snprintf(item.display.ptr, item.display.length, "%s\t%s",
-                         item.name.ptr, tail.ptr);
-            } else {
-                snprintf(item.display.ptr, item.display.length, "%s", item.name.ptr);
-            }
-            ctx.count++;
-        }
-    }
-
-    ctx.col = 0;
-    ctx.cur_name[0] = '\0';
-    ctx.cur_phone[0] = '\0';
+private size_t bounded_strlen(const(char)* s, size_t cap) {
+    size_t n = 0;
+    while (n < cap && s[n] != '\0') n++;
+    return n;
 }
 
-private int load_contacts_libcsv(const(char)* path) {
-    FILE* fp = fopen(path, "rb");
-    if (!fp) {
-        perror(path);
-        return -1;
-    }
+/* Применить снимок списка контактов, полученный от микросервиса. */
+private void apply_contact_snapshot(const ContactWire* items, int count) {
+    if (count < 0) count = 0;
+    if (count > MAX_CONTACTS) count = MAX_CONTACTS;
+    g_contact_count = count;
 
-    csv_parser p;
-    if (csv_init(&p, CSV_APPEND_NULL) != 0) {
-        fprintf(stderr, "[Client2] csv_init failed\n");
-        fclose(fp);
-        return -1;
-    }
+    for (int i = 0; i < g_contact_count; i++) {
+        Contact* item = &g_contacts[i];
+        memset(item, 0, Contact.sizeof);
 
-    char[256] probe;
-    if (fgets(probe.ptr, probe.length, fp)) {
-        if (strchr(probe.ptr, ';') && !strchr(probe.ptr, ',')) {
-            csv_set_delim(&p, ';');
+        size_t nl = bounded_strlen(items[i].name.ptr, items[i].name.length);
+        if (nl >= item.name.length) nl = item.name.length - 1;
+        if (nl > 0) memcpy(item.name.ptr, items[i].name.ptr, nl);
+        item.name[nl] = '\0';
+
+        format_phone(items[i].phone.ptr, item.phone.ptr, item.phone.length);
+        if (item.phone[0] != '\0') {
+            char[16] tail;
+            format_phone_tail(item.phone.ptr, tail.ptr, tail.length);
+            snprintf(item.display.ptr, item.display.length, "%s\t%s",
+                     item.name.ptr, tail.ptr);
+        } else {
+            snprintf(item.display.ptr, item.display.length, "%s", item.name.ptr);
         }
-        rewind(fp);
+        g_contact_ptrs[i] = cast(const(char)*)item.display.ptr;
     }
+}
 
-    CsvParseCtx ctx = CsvParseCtx.init;
-    ctx.list = g_contacts.ptr;
-    ctx.count = 0;
-    ctx.max_count = MAX_CONTACTS;
-    ctx.col = 0;
-    ctx.row_num = 0;
+/* Разобрать буфер ответов/событий микросервиса контактов.
+ * Возвращает 0 при успехе, -1 при нарушении протокола. */
+private int process_contact_rx(int* selected_index, int* need_redraw) {
+    while (g_contact_rx_len > 0) {
+        uint8_t code = g_contact_rx[0];
 
-    char[1024] buf;
-    size_t bytes_read;
-    while ((bytes_read = fread(buf.ptr, 1, buf.length, fp)) > 0) {
-        if (csv_parse(&p, buf.ptr, bytes_read, &on_field, &on_row, &ctx) != bytes_read) {
-            fprintf(stderr, "[Client2] CSV parse error: %s\n",
-                    csv_strerror(csv_error(&p)));
-            csv_free(&p);
-            fclose(fp);
+        if (code == cast(uint8_t)OK || code == cast(uint8_t)CONTACT_CHANGED) {
+            if (g_contact_rx_len < ContactListHeader.sizeof) break;
+
+            ContactListHeader h;
+            memcpy(cast(void*)&h, cast(const(void)*)g_contact_rx.ptr, h.sizeof);
+            if (h.count > CONTACT_MAX) return -1;
+
+            size_t need = ContactListHeader.sizeof
+                        + cast(size_t)h.count * ContactWire.sizeof;
+            if (g_contact_rx_len < need) break;
+
+            const ContactWire* items = cast(const ContactWire*)(
+                g_contact_rx.ptr + ContactListHeader.sizeof);
+            apply_contact_snapshot(items, cast(int)h.count);
+
+            if (g_contact_count == 0) {
+                *selected_index = -1;
+            } else {
+                if (*selected_index < 0) *selected_index = 0;
+                else if (*selected_index >= g_contact_count)
+                    *selected_index = g_contact_count - 1;
+            }
+            g_contact_version = h.ver;
+            *need_redraw = 1;
+
+            const(char)* tag =
+                (code == cast(uint8_t)CONTACT_CHANGED)
+                ? cast(const(char)*)" [change]" : cast(const(char)*)"";
+            fprintf(stderr, "[Client2] Контакты обновлены: %d (v%lu)%s\n",
+                    g_contact_count, cast(ulong)g_contact_version, tag);
+
+            if (g_contact_rx_len > need)
+                memmove(g_contact_rx.ptr, g_contact_rx.ptr + need,
+                        g_contact_rx_len - need);
+            g_contact_rx_len -= need;
+        } else if (code == cast(uint8_t)ERROR) {
+            if (g_contact_rx_len < ContactResultMsg.sizeof) break;
+            ContactResultMsg m;
+            memcpy(cast(void*)&m, cast(const(void)*)g_contact_rx.ptr, m.sizeof);
+            fprintf(stderr, "[Client2] Ошибка сервиса контактов: %s\n", m.text.ptr);
+            if (g_contact_rx_len > ContactResultMsg.sizeof)
+                memmove(g_contact_rx.ptr, g_contact_rx.ptr + ContactResultMsg.sizeof,
+                        g_contact_rx_len - ContactResultMsg.sizeof);
+            g_contact_rx_len -= ContactResultMsg.sizeof;
+        } else {
             return -1;
         }
     }
+    return 0;
+}
 
-    csv_fini(&p, &on_field, &on_row, &ctx);
-    csv_free(&p);
-    fclose(fp);
-
-    g_contact_count = ctx.count;
-    for (int i = 0; i < g_contact_count; i++) {
-        g_contact_ptrs[i] = cast(const(char)*)g_contacts[i].display.ptr;
+private int contact_read_available(int* selected_index, int* need_redraw) {
+    for (;;) {
+        if (g_contact_rx_len >= g_contact_rx.length) return -1;
+        ssize_t r = recv(g_contact_fd,
+                         cast(void*)(g_contact_rx.ptr + g_contact_rx_len),
+                         g_contact_rx.length - g_contact_rx_len, MSG_DONTWAIT);
+        if (r > 0) {
+            g_contact_rx_len += cast(size_t)r;
+            continue;
+        }
+        if (r == 0) {
+            process_contact_rx(selected_index, need_redraw);
+            return -1;
+        }
+        if (errno == EINTR) continue;
+        if (errno == EAGAIN || errno == CB_EWOULDBLOCK) break;
+        return -1;
     }
-    return g_contact_count;
+    return process_contact_rx(selected_index, need_redraw);
+}
+
+private void contact_disconnect(uint64_t now) {
+    if (g_contact_fd >= 0) close(g_contact_fd);
+    g_contact_fd = -1;
+    g_contact_rx_len = 0;
+    g_contact_retry_at = now + 500;
+}
+
+private void contact_try_connect(uint64_t now) {
+    if (g_contact_fd >= 0) return;
+    if (now < g_contact_retry_at) return;
+    g_contact_retry_at = now + 500;
+
+    int fd = contact_client_connect();
+    if (fd < 0) return;
+    if (contact_client_send_list(fd) < 0) {
+        close(fd);
+        return;
+    }
+    g_contact_fd = fd;
+    g_contact_rx_len = 0;
+    fprintf(stderr, "[Client2] Подключён к сервису контактов\n");
 }
 
 private float contact_listview_height(KioskClient* cli) {
@@ -279,15 +309,11 @@ private void render_scene(KioskClient* cli, int selected_index) {
 }
 
 extern(C) int main(int argc, char** argv) {
+    cast(void)argc;
+    cast(void)argv;
+
     /* Чтобы завершённые процессы app_client3 не оставались зомби */
     signal(SIGCHLD, SIG_IGN);
-
-    const(char)* csv_path = (argc > 1) ? argv[1] : cast(const(char)*)"contacts.csv";
-
-    if (load_contacts_libcsv(csv_path) < 0) {
-        return 1;
-    }
-    fprintf(stderr, "[Client2] Загружено контактов: %d из %s\n", g_contact_count, csv_path);
 
     KioskClient cli;
     memset(&cli, 0, cli.sizeof);
@@ -311,14 +337,51 @@ extern(C) int main(int argc, char** argv) {
     uint8_t[4096] rx_buf;
     size_t rx_len = 0;
 
+    contact_try_connect(cb_now_ms());
+
     int running = 1;
     while (running) {
-        pollfd pfd = pollfd.init;
-        pfd.fd = cli.sock_fd; pfd.events = POLLIN; pfd.revents = 0;
-        int pr = poll(&pfd, 1, 16);
-        if (pr < 0) { perror("poll"); break; }
+        uint64_t now = cb_now_ms();
+        contact_try_connect(now);
 
-        if (pr > 0 && (pfd.revents & (POLLIN | POLLHUP | POLLERR))) {
+        pollfd[2] pfds;
+        int nfds = 0;
+
+        pfds[nfds] = pollfd.init;
+        pfds[nfds].fd = cli.sock_fd;
+        pfds[nfds].events = POLLIN;
+        pfds[nfds].revents = 0;
+        nfds++;
+
+        int contact_poll_idx = -1;
+        if (g_contact_fd >= 0) {
+            contact_poll_idx = nfds;
+            pfds[nfds] = pollfd.init;
+            pfds[nfds].fd = g_contact_fd;
+            pfds[nfds].events = POLLIN;
+            pfds[nfds].revents = 0;
+            nfds++;
+        }
+
+        int pr = poll(pfds.ptr, cast(nfds_t)nfds, 16);
+        if (pr < 0) {
+            if (errno == EINTR) continue;
+            perror("poll");
+            break;
+        }
+
+        if (contact_poll_idx >= 0 && pr > 0 &&
+            pfds[contact_poll_idx].revents != 0) {
+            uint32_t rev = pfds[contact_poll_idx].revents;
+            if (rev & (POLLIN | POLLHUP)) {
+                if (contact_read_available(&selected_index, &need_redraw) < 0)
+                    contact_disconnect(cb_now_ms());
+            }
+            if (g_contact_fd >= 0 && (rev & (POLLERR | POLLNVAL)))
+                contact_disconnect(cb_now_ms());
+        }
+
+        if (pr > 0 && (pfds[0].revents & (POLLIN | POLLHUP | POLLERR))) {
             while (rx_len < rx_buf.length) {
                 ssize_t r = recv(cli.sock_fd, cast(void*)(rx_buf.ptr + rx_len),
                                  rx_buf.length - rx_len, MSG_DONTWAIT);
@@ -363,7 +426,7 @@ extern(C) int main(int argc, char** argv) {
                            m.widget_id == WIDGET_ID_ADD_BTN) {
                     fprintf(stderr, "[Client2] Button 'Добавить' clicked (%.0f,%.0f)\n",
                             m.x, m.y);
-                    launch_add_contact_screen(csv_path);
+                    launch_add_contact_screen();
                 }
             } else if (cmd == MSG_LISTVIEW_CHANGED) {
                 if (rx_len < ListviewChangedMsg.sizeof) break;
@@ -395,6 +458,7 @@ extern(C) int main(int argc, char** argv) {
         }
     }
 
+    if (g_contact_fd >= 0) close(g_contact_fd);
     munmap(cast(void*)cli.scene, cli.scene_shm_size);
     close(cli.scene_shm_fd);
     munmap(cast(void*)cli.font, ServerFontInfo.sizeof);

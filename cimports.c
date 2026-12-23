@@ -38,6 +38,8 @@
 #include <csv.h>
 
 #include "protocol.h"
+#include "service/contact_protocol.h"
+#include "contact_client.h"
 #include "client_common.h"
 #include "ui_low.h"
 #include "ui_widgets.h"
@@ -67,6 +69,11 @@ static inline int cb_bind(int fd, struct sockaddr *addr, socklen_t len) {
 }
 static inline int cb_connect(int fd, struct sockaddr *addr, socklen_t len) {
     return connect(fd, addr, len);
+}
+static inline uint64_t cb_now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
 }
 static inline int cb_accept4(int fd, int flags) {
     return accept4(fd, NULL, NULL, flags);
