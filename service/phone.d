@@ -1,7 +1,7 @@
 /* service/phone.d — микросервис телефона (имитация с логом).
  *
  * Слушает Unix-сокет /tmp/25-d.service.phone.sock (PHONE_SOCK_PATH),
- * принимает команды CALL/HANGUP. Реальный звонок имитируется записью в лог
+ * принимает команды CALL/ENDCALL. Реальный звонок имитируется записью в лог
  * и состоянием активного вызова; backend_call/backend_hangup можно заменить
  * на драйвер модема без изменения протокола и клиентов.
  *
@@ -35,11 +35,11 @@ private void backend_call(const(char)* number) {
 
 private void backend_hangup() {
     if (g_call_active) {
-        fprintf(stderr, "[PhoneService] HANGUP\n");
+        fprintf(stderr, "[PhoneService] ENDCALL\n");
         g_call_active = 0;
         g_active_number[0] = '\0';
     } else {
-        fprintf(stderr, "[PhoneService] HANGUP (звонок не активен)\n");
+        fprintf(stderr, "[PhoneService] ENDCALL (звонок не активен)\n");
     }
 }
 
@@ -114,7 +114,7 @@ private void handle_command(ServiceClient* c, const(uint8_t)* p) {
     uint8_t cmd = p[0];
     if (cmd == CALL)
         handle_call(c, cast(PhoneCallMsg*)p);
-    else if (cmd == HANGUP)
+    else if (cmd == ENDCALL)
         handle_hangup(c);
 }
 
@@ -123,7 +123,7 @@ private void process_client_messages(ServiceClient* c) {
         uint8_t cmd = c.rx_buf[0];
         size_t need = 0;
         if (cmd == CALL) need = PhoneCallMsg.sizeof;
-        else if (cmd == HANGUP) need = PhoneHangupMsg.sizeof;
+        else if (cmd == ENDCALL) need = PhoneHangupMsg.sizeof;
         else {
             close_client(c);
             return;

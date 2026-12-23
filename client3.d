@@ -19,7 +19,7 @@ module client3;
 
 import cimports;
 
-enum int WIDGET_ID_HANGUP = 1;
+enum int WIDGET_ID_ENDCALL = 1;
 
 private void render_scene(KioskClient* cli,
                           const(char)* contact_name,
@@ -83,7 +83,7 @@ private void render_scene(KioskClient* cli,
     float btn_x = card_x + (card_w - btn_w) * 0.5f;
     float btn_y = card_y + card_h - btn_h - card_h * 0.12f;
 
-    scene_add_button(cli, WIDGET_ID_HANGUP,
+    scene_add_button(cli, WIDGET_ID_ENDCALL,
                      btn_x, btn_y, btn_w, btn_h,
                      0xFFFFFFFFu,  /* белый текст и рамка */
                      0xDC2626FFu,  /* красный фон */
@@ -150,10 +150,10 @@ extern(C) int main(int argc, char** argv) {
                 memmove(rx_buf.ptr, rx_buf.ptr + m.sizeof, rx_len - m.sizeof);
                 rx_len -= m.sizeof;
 
-                if (m.type == MOUSE_CLICK && m.widget_id == WIDGET_ID_HANGUP) {
+                if (m.type == MOUSE_CLICK && m.widget_id == WIDGET_ID_ENDCALL) {
                     char[PHONE_TEXT_MAX] err;
                     err[0] = '\0';
-                    if (phone_client_hangup(err.ptr, err.length) < 0)
+                    if (phone_client_endcall(err.ptr, err.length) < 0)
                         fprintf(stderr, "[Client3] Не удалось завершить звонок: %s\n",
                                 err.ptr);
                     hangup_sent = 1;
@@ -184,7 +184,7 @@ extern(C) int main(int argc, char** argv) {
     if (!hangup_sent) {
         char[PHONE_TEXT_MAX] err;
         err[0] = '\0';
-        if (phone_client_hangup(err.ptr, err.length) < 0)
+        if (phone_client_endcall(err.ptr, err.length) < 0)
             fprintf(stderr, "[Client3] Не удалось завершить звонок: %s\n", err.ptr);
     }
 

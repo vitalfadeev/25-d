@@ -1,6 +1,6 @@
 /* phone_client.d — общий клиент микросервиса телефона.
  *
- * Открывает соединение с PHONE_SOCK_PATH, отправляет CALL/HANGUP,
+ * Открывает соединение с PHONE_SOCK_PATH, отправляет CALL/ENDCALL,
  * читает PhoneResultMsg и закрывает соединение.
  */
 
@@ -117,8 +117,8 @@ extern(C) int phone_client_call(const(char)* number,
     return phone_request(cast(const(void)*)&msg, msg.sizeof, err, err_cap);
 }
 
-extern(C) int phone_client_hangup(char* err, size_t err_cap) {
+extern(C) int phone_client_endcall(char* err, size_t err_cap) {
     PhoneHangupMsg msg = PhoneHangupMsg.init;
-    msg.cmd = cast(uint8_t)HANGUP;
+    msg.cmd = cast(uint8_t)ENDCALL;
     return phone_request(cast(const(void)*)&msg, msg.sizeof, err, err_cap);
 }
