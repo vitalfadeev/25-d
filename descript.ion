@@ -1,0 +1,20 @@
+protocol.h     - протокол (C-заголовок, импортируется через ImportC)
+client.d       - клиент: KioskClient, примитивы рисования, main()
+server.d       - сервер-композитор. main, SDL/EGL init, сокет, событийный цикл, BMFont/PNG loader, шейдер+рендер картинки, dispatch_frame
+client_common.d - общий модуль клиентов: сцена, SHM, строки, отправка/приём fd
+ui_low.d       - Шейдеры rect/text, компиляция, VBO, scratch, ui_emit_text/ui_measure_text/ui_truncate_text, ui_low_upload, ui_low_draw
+ui_scene.d     - hit-test по сцене и разворачивание виджетов
+ui_widgets.d   - ui_expand_button, ui_expand_listview, ui_expand_textline — раскладывают команды в примитивы через ui_low
+client2.d      - клиент со списком контактов из CSV (libcsv)
+client3.d      - клиент экрана активного вызова
+client4.d      - клиент формы добавления контакта (Textline + добавление в CSV)
+cimports.c     - C-мост для ImportC: системные заголовки и заголовки проекта
+Makefile       - сборка через ldc2 в режиме betterC
+
+app_client
+app_client2
+app_client3
+app_client4
+compositor
+makefile.mk
+*.o
