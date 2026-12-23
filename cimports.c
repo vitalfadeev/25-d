@@ -40,6 +40,8 @@
 #include "protocol.h"
 #include "service/contact_protocol.h"
 #include "contact_client.h"
+#include "service/phone_protocol.h"
+#include "phone_client.h"
 #include "client_common.h"
 #include "ui_low.h"
 #include "ui_widgets.h"

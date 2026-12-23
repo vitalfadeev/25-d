@@ -6,3 +6,4 @@ compositor
 makefile.mk
 *.o
 service/contact
+service/phone

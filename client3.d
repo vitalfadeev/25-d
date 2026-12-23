@@ -119,6 +119,7 @@ extern(C) int main(int argc, char** argv) {
     size_t rx_len = 0;
 
     int running = 1;
+    int hangup_sent = 0;
     while (running) {
         pollfd pfd = pollfd.init;
         pfd.fd = cli.sock_fd; pfd.events = POLLIN; pfd.revents = 0;
@@ -150,6 +151,12 @@ extern(C) int main(int argc, char** argv) {
                 rx_len -= m.sizeof;
 
                 if (m.type == MOUSE_CLICK && m.widget_id == WIDGET_ID_HANGUP) {
+                    char[PHONE_TEXT_MAX] err;
+                    err[0] = '\0';
+                    if (phone_client_hangup(err.ptr, err.length) < 0)
+                        fprintf(stderr, "[Client3] Не удалось завершить звонок: %s\n",
+                                err.ptr);
+                    hangup_sent = 1;
                     fprintf(stderr, "[Client3] Вызов завершён (%s, %s)\n",
                             contact_name, contact_phone);
                     running = 0;
@@ -172,6 +179,13 @@ extern(C) int main(int argc, char** argv) {
             uint8_t cmd = MSG_COMMIT;
             if (send(cli.sock_fd, cast(const(void)*)&cmd, 1, MSG_NOSIGNAL) <= 0) break;
         }
+    }
+
+    if (!hangup_sent) {
+        char[PHONE_TEXT_MAX] err;
+        err[0] = '\0';
+        if (phone_client_hangup(err.ptr, err.length) < 0)
+            fprintf(stderr, "[Client3] Не удалось завершить звонок: %s\n", err.ptr);
     }
 
     munmap(cast(void*)cli.scene, cli.scene_shm_size);

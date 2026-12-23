@@ -44,6 +44,15 @@ static uint64_t g_contact_retry_at = 0;
 
 /* Запуск экрана вызова (client3) с передачей имени и телефона */
 private void launch_call_screen(const(char)* name, const(char)* phone) {
+    /* Сначала просим микросервис телефона инициировать звонок. */
+    char[PHONE_TEXT_MAX] err;
+    err[0] = '\0';
+    if (phone_client_call(phone, err.ptr, err.length) < 0) {
+        fprintf(stderr, "[Client2] Не удалось позвонить на %s: %s\n",
+                phone, err.ptr);
+        return;
+    }
+
     pid_t pid = fork();
     if (pid < 0) {
         perror("[Client2] fork");

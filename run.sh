@@ -3,3 +3,4 @@
 
 make run
 killall contact
+killall phone
