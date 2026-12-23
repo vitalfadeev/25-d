@@ -1,6 +1,6 @@
 /* client4.d — форма добавления контакта
  *
- * Поля «Имя» и «Телефон» (виджет Textline) и зелёная кнопка «Добавить».
+ * Поля «Имя» и «Телефон» (виджет Textline) и зелёная кнопка «Сохранить.
  * По нажатию кнопки контакт дописывается в contacts.csv.
  *
  * Запуск:
@@ -138,7 +138,7 @@ private void render_scene(KioskClient* cli) {
                      margin, y, field_w, field_h,
                      0xECFDF5FFu,   /* цвет текста */
                      0x059669FFu,   /* зелёный фон */
-                     cast(const(char)*)"Добавить");
+                     cast(const(char)*)"Сохранить");
 
     if (g_status[0]) {
         float status_scale = 0.85f;
@@ -218,13 +218,13 @@ extern(C) int main(int argc, char** argv) {
                         set_status(cast(const(char)*)"Введите имя и телефон", 0xFB7185FFu);
                     } else if (append_contact(csv_path, cast(const(char)*)g_name.ptr,
                                                cast(const(char)*)g_phone.ptr) == 0) {
-                        fprintf(stderr, "[Client4] Контакт добавлен: '%s' — '%s' -> %s\n",
+                        fprintf(stderr, "[Client4] Контакт сохранен: '%s' — '%s' -> %s\n",
                                 cast(const(char)*)g_name.ptr,
                                 cast(const(char)*)g_phone.ptr, csv_path);
                         g_name[0] = '\0';
                         g_phone[0] = '\0';
                         g_focus = 0;
-                        set_status(cast(const(char)*)"Контакт добавлен", 0x22C55EFFu);
+                        set_status(cast(const(char)*)"Контакт сохранен", 0x22C55EFFu);
                     } else {
                         set_status(cast(const(char)*)"Ошибка записи в файл", 0xFB7185FFu);
                     }
