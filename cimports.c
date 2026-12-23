@@ -37,7 +37,7 @@
 #include <png.h>
 #include <csv.h>
 
-#include "protocol.h"
+#include "service/gui_server_protocol.h"
 #include "service/contact_protocol.h"
 #include "contact_client.h"
 #include "service/phone_protocol.h"

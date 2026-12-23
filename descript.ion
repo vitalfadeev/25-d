@@ -1,6 +1,6 @@
-protocol.h     - протокол (C-заголовок, импортируется через ImportC)
+service/gui_server_protocol.h - протокол GUI-сервера (C-заголовок, импортируется через ImportC)
 client.d       - клиент: KioskClient, примитивы рисования, main()
-server.d       - сервер-композитор. main, SDL/EGL init, сокет, событийный цикл, BMFont/PNG loader, шейдер+рендер картинки, dispatch_frame
+service/gui_server.d - GUI-сервер: main, SDL/EGL init, сокет, событийный цикл, BMFont/PNG loader, шейдер+рендер картинки, dispatch_frame
 client_common.d - общий модуль клиентов: сцена, SHM, строки, отправка/приём fd
 ui_low.d       - Шейдеры rect/text, компиляция, VBO, scratch, ui_emit_text/ui_measure_text/ui_truncate_text, ui_low_upload, ui_low_draw
 ui_scene.d     - hit-test по сцене и разворачивание виджетов
@@ -15,6 +15,6 @@ app_client
 app_client2
 app_client3
 app_client4
-compositor
+service/gui_server
 makefile.mk
 *.o

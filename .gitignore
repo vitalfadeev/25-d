@@ -2,7 +2,7 @@ app_client
 app_client2
 app_client3
 app_client4
-compositor
+service/gui_server
 makefile.mk
 *.o
 service/contact

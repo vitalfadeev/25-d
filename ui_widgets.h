@@ -1,7 +1,7 @@
 #ifndef UI_WIDGETS_H
 #define UI_WIDGETS_H
 
-#include "protocol.h"
+#include "service/gui_server_protocol.h"
 #include "ui_low.h"
 
 /* Развернуть виджет BUTTON в rect + текст, добавить в scratch через ui_low. */

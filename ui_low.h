@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <GLES2/gl2.h>
-#include "protocol.h"
+#include "service/gui_server_protocol.h"
 
 /* ImageInstance — алиас для ImageWidget (payload WIDGET_IMAGE в сцене). */
 typedef ImageWidget ImageInstance;

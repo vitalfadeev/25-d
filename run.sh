@@ -4,3 +4,4 @@
 make run
 killall contact
 killall phone
+killall gui_server

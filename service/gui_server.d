@@ -1,4 +1,4 @@
-/* server.d — композитор (OpenGL ES 3.0 + SDL3)
+/* service/gui_server.d — GUI-сервер (OpenGL ES 3.0 + SDL3)
  *
  * Обработка мыши полностью на сервере:
  *   - MOUSE_DOWN: hit-test → запоминаем widget_id + scene_id + кнопку
@@ -13,7 +13,7 @@
  *     выбранной строки ListView (или первой кнопки) и отправляем клиенту.
  */
 
-module server;
+module gui_server;
 
 import cimports;
 
@@ -140,7 +140,7 @@ private GLuint load_bmfont(const(char)* fnt_path, ServerFontInfo* fi) {
     } else snprintf(full.ptr, full.length, "%s", png_name.ptr);
     int tw = 0, th = 0;
     GLuint tex = load_png_alpha_texture(full.ptr, &tw, &th);
-    fprintf(stderr, "[Compositor] BMFont '%s' (%dx%d) GL_ALPHA\n", full.ptr, tw, th);
+    fprintf(stderr, "[GuiServer] BMFont '%s' (%dx%d) GL_ALPHA\n", full.ptr, tw, th);
     return tex;
 }
 
@@ -509,7 +509,7 @@ private void handle_client_message(ClientSlot* slot, ClientSlot* clients,
             if (i == *active_slot) *need_upload = 1;
         } else if (nfd >= 0) close(nfd);
     } else if (n == 0 || (n < 0 && errno != EAGAIN && errno != CB_EWOULDBLOCK)) {
-        fprintf(stderr, "[Compositor] client #%u disconnected\n", slot.id);
+        fprintf(stderr, "[GuiServer] client #%u disconnected\n", slot.id);
         detach_scene(slot);
         detach_image(slot);
         close(slot.sock_fd);
@@ -561,7 +561,7 @@ extern(C) int main(int argc, char** argv) {
     const(char)* vdrv = SDL_GetCurrentVideoDriver();
     if (vdrv && strcmp(vdrv, "kmsdrm") == 0) wflags |= cb_SDL_WINDOW_FULLSCREEN();
 
-    SDL_Window* win = SDL_CreateWindow("ES3 Compositor (SDL3)",
+    SDL_Window* win = SDL_CreateWindow("ES3 GUI Server (SDL3)",
                                        win_w, win_h, wflags);
     if (!win) { fprintf(stderr, "SDL_CreateWindow: %s\n", SDL_GetError());
                 SDL_Quit(); return 1; }
@@ -573,13 +573,13 @@ extern(C) int main(int argc, char** argv) {
     SDL_StartTextInput(win);
     int vsync_on = SDL_GL_SetSwapInterval(1) ? 1 : 0;
     if (!vsync_on) {
-        fprintf(stderr, "[Compositor] vsync недоступен — fallback SDL_Delay(16)\n");
+        fprintf(stderr, "[GuiServer] vsync недоступен — fallback SDL_Delay(16)\n");
     }
 
     SDL_GetWindowSizeInPixels(win, &win_w, &win_h);
     SDL_GetWindowSize(win, &g_win_pt_w, &g_win_pt_h);
 
-    fprintf(stderr, "[Compositor] driver=%s (%dx%d) | %s | %s\n",
+    fprintf(stderr, "[GuiServer] driver=%s (%dx%d) | %s | %s\n",
             vdrv ? vdrv : cast(const(char)*)"?", win_w, win_h,
             cast(const(char)*)glGetString(GL_VERSION),
             cast(const(char)*)glGetString(GL_RENDERER));
@@ -594,7 +594,7 @@ extern(C) int main(int argc, char** argv) {
     caps.pGenVAO    = cast(PFN_GenVertexArrays)SDL_GL_GetProcAddress("glGenVertexArrays");
     caps.pBindVAO   = cast(PFN_BindVertexArray)SDL_GL_GetProcAddress("glBindVertexArray");
     caps.pDeleteVAO = cast(PFN_DeleteVertexArrays)SDL_GL_GetProcAddress("glDeleteVertexArrays");
-    fprintf(stderr, "[Compositor] ES3 core: instancing=%d vaos=%d\n",
+    fprintf(stderr, "[GuiServer] ES3 core: instancing=%d vaos=%d\n",
             caps.instancing, caps.has_vao);
 
     glEnable(GL_BLEND);
@@ -786,7 +786,7 @@ extern(C) int main(int argc, char** argv) {
                     clients[sl].active = 0;
                     clients[sl].sock_fd = -1;
                 } else {
-                    fprintf(stderr, "[Compositor] client #%u connected\n",
+                    fprintf(stderr, "[GuiServer] client #%u connected\n",
                             clients[sl].id);
                 }
             } else close(cfd);

@@ -1,7 +1,7 @@
 #ifndef UI_SCENE_H
 #define UI_SCENE_H
 
-#include "protocol.h"
+#include "service/gui_server_protocol.h"
 #include "ui_low.h"
 
 /* ============================================================

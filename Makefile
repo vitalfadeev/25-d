@@ -1,4 +1,4 @@
-# Makefile для ES 3.0 композитора (scene-модель + ui_scene + 4 клиента + client_common)
+# Makefile для ES 3.0 GUI-сервера (scene-модель + ui_scene + сервисы + клиенты)
 # Проект переведён на D в режиме betterC; C-заголовки и системные библиотеки
 # подключаются через ImportC (cimports.c).
 #
@@ -19,10 +19,10 @@ SDL3_LIBS   := $(shell $(PKG_CONFIG) --libs   sdl3  2>/dev/null || echo -lSDL3)
 # Флаги препроцессора для C-модуля ImportC (LDC передаёт их через -P=...)
 IMPORTC_CPPFLAGS := $(foreach f,$(SDL3_CFLAGS) $(PNG_CFLAGS),-P=$(f))
 
-SERVER_LIBS := $(SDL3_LIBS) -lGLESv2 $(PNG_LIBS) -l:libutf8proc.so.3
-SERVER_LIBS_LDC := $(addprefix -L,$(SERVER_LIBS))
+GUI_SERVER_LIBS := $(SDL3_LIBS) -lGLESv2 $(PNG_LIBS) -l:libutf8proc.so.3
+GUI_SERVER_LIBS_LDC := $(addprefix -L,$(GUI_SERVER_LIBS))
 
-SERVER_BIN  := compositor
+GUI_SERVER_BIN := service/gui_server
 SERVICE_BIN := service/contact
 PHONE_BIN   := service/phone
 CLIENT_BIN  := app_client
@@ -30,8 +30,8 @@ CLIENT2_BIN := app_client2
 CLIENT3_BIN := app_client3
 CLIENT4_BIN := app_client4
 
-SERVER_SRCS    := server.d ui_scene.d ui_low.d ui_widgets.d cimports.c
-SERVER_HEADERS := protocol.h ui_low.h ui_widgets.h ui_scene.h
+GUI_SERVER_SRCS    := service/gui_server.d ui_scene.d ui_low.d ui_widgets.d cimports.c
+GUI_SERVER_HEADERS := service/gui_server_protocol.h ui_low.h ui_widgets.h ui_scene.h
 SERVICE_SRCS   := service/contact.d cimports.c
 SERVICE_HEADERS := service/contact_protocol.h contact_client.h
 PHONE_SRCS     := service/phone.d cimports.c
@@ -39,7 +39,7 @@ PHONE_HEADERS  := service/phone_protocol.h phone_client.h
 COMMON_SRCS    := client_common.d cimports.c
 CONTACT_SRCS   := contact_client.d
 PHONE_CLIENT_SRCS := phone_client.d
-COMMON_HEADERS := client_common.h protocol.h ui_low.h ui_widgets.h ui_scene.h \
+COMMON_HEADERS := client_common.h service/gui_server_protocol.h ui_low.h ui_widgets.h ui_scene.h \
                   contact_client.h service/contact_protocol.h \
                   phone_client.h service/phone_protocol.h
 
@@ -65,10 +65,10 @@ LIBS_CLIENT4_LDC := $(addprefix -L,$(LIBS_CLIENT4))
 SERVICE_LIBS_LDC := $(addprefix -L,$(SERVICE_LIBS))
 PHONE_LIBS_LDC   := $(addprefix -L,$(PHONE_LIBS))
 
-.PHONY: all server service phone client client2 client3 client4 clean run help
+.PHONY: all gui_server service phone client client2 client3 client4 clean run help
 
-all: $(SERVER_BIN) $(SERVICE_BIN) $(PHONE_BIN) $(CLIENT_BIN) $(CLIENT2_BIN) $(CLIENT3_BIN) $(CLIENT4_BIN)
-server: $(SERVER_BIN)
+all: $(GUI_SERVER_BIN) $(SERVICE_BIN) $(PHONE_BIN) $(CLIENT_BIN) $(CLIENT2_BIN) $(CLIENT3_BIN) $(CLIENT4_BIN)
+gui_server: $(GUI_SERVER_BIN)
 service: $(SERVICE_BIN) $(PHONE_BIN)
 phone: $(PHONE_BIN)
 client: $(CLIENT_BIN)
@@ -76,9 +76,9 @@ client2: $(CLIENT2_BIN)
 client3: $(CLIENT3_BIN)
 client4: $(CLIENT4_BIN)
 
-$(SERVER_BIN): $(SERVER_SRCS) $(SERVER_HEADERS)
-	$(DC) $(DFLAGS) -betterC $(SERVER_SRCS) -I. $(IMPORTC_CPPFLAGS) \
-	    $(LDFLAGS) -of=$@ $(SERVER_LIBS_LDC)
+$(GUI_SERVER_BIN): $(GUI_SERVER_SRCS) $(GUI_SERVER_HEADERS)
+	$(DC) $(DFLAGS) -betterC $(GUI_SERVER_SRCS) -I. $(IMPORTC_CPPFLAGS) \
+	    $(LDFLAGS) -of=$@ $(GUI_SERVER_LIBS_LDC)
 
 $(CLIENT_BIN): client.d $(COMMON_SRCS) $(COMMON_HEADERS)
 	$(DC) $(DFLAGS_CLIENT) -betterC client.d $(COMMON_SRCS) -I. \
@@ -109,9 +109,9 @@ run: all
 	@if [ ! -f "$(FNT)" ]; then \
 	    echo "Ошибка: $(FNT) не найден."; exit 1; \
 	fi
+	./$(GUI_SERVER_BIN) "$(FNT)" &
 	./$(SERVICE_BIN) &
 	./$(PHONE_BIN) &
-	./$(SERVER_BIN) "$(FNT)" &
 	@sleep 1
 	#./$(CLIENT_BIN) &
 	#./$(CLIENT_BIN) my_font_0.png &
@@ -119,12 +119,12 @@ run: all
 	#./$(CLIENT3_BIN)
 
 clean:
-	rm -f $(SERVER_BIN) $(SERVICE_BIN) $(PHONE_BIN) $(CLIENT_BIN) $(CLIENT2_BIN) $(CLIENT3_BIN) $(CLIENT4_BIN) *.o
+	rm -f $(GUI_SERVER_BIN) $(SERVICE_BIN) $(PHONE_BIN) $(CLIENT_BIN) $(CLIENT2_BIN) $(CLIENT3_BIN) $(CLIENT4_BIN) *.o
 
 help:
 	@echo "Цели:"
-	@echo "  make            — сервер + сервисы contact/phone + app_client…app_client4"
-	@echo "  make server     — только compositor (server + ui_scene + ui_low + ui_widgets)"
+	@echo "  make            — GUI-сервер + сервисы contact/phone + app_client…app_client4"
+	@echo "  make gui_server — только GUI-сервер service/gui_server (gui_server + ui_scene + ui_low + ui_widgets)"
 	@echo "  make service    — сервисы service/contact и service/phone"
 	@echo "  make phone      — только сервис телефона service/phone"
 	@echo "  make client     — только app_client (полная демо-сцена)"

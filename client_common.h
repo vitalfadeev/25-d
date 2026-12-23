@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <sys/mman.h>     /* mmap/munmap для SHM-сцены и картинок */
-#include "protocol.h"
+#include "service/gui_server_protocol.h"
 
 typedef struct {
     int sock_fd;

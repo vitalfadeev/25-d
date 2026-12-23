@@ -1,10 +1,10 @@
-#ifndef PROTOCOL_H
-#define PROTOCOL_H
+#ifndef GUI_SERVER_PROTOCOL_H
+#define GUI_SERVER_PROTOCOL_H
 
 #include <stdint.h>
 #include <stddef.h>
 
-#define SOCK_PATH "/tmp/atlas_kiosk_es2.sock"
+#define SOCK_PATH "/tmp/25-d.service.gui_server.sock"
 #define MAX_CODEPOINT 2048
 
 #define MSG_HELLO            1
