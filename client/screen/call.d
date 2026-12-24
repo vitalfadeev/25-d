@@ -24,13 +24,24 @@ private void render_screen(void* ctx, Client* cli) {
     cli.scene.bg_color = COL_BG;
     scene_begin(cli);
 
-    /* Корень: карточка по центру экрана с боковыми полями как на макете. */
+    /* Корень: колонка, как в contacts.d. */
     WidgetNode* root = scene_layout_begin(
-        cli, LAYOUT_STACK, LAYOUT_ALIGN_CENTER, LAYOUT_ALIGN_CENTER,
-        20.0f, 20.0f, 20.0f, 20.0f, 0.0f);
+        cli, LAYOUT_COLUMN, LAYOUT_ALIGN_START, LAYOUT_ALIGN_STRETCH,
+        0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
     scene_node_set_size(root, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
 
-    /* Карточка: фиксированная высота, во всю ширину (с учётом полей корня). */
+    /* Header: номер телефона (точно как в contacts.d). */
+    WidgetNode* hdr = scene_layout_begin(
+        cli, LAYOUT_STACK, LAYOUT_ALIGN_CENTER, LAYOUT_ALIGN_CENTER,
+        12.0f, 12.0f, 12.0f, 12.0f, 0.0f);
+    scene_node_set_size(hdr, SIZE_FILL, 0.0f, SIZE_FIXED, 120.0f);
+    WidgetNode* htext = scene_add_text_ex(
+        cli, WIDGET_ID_NONE, st.contact_phone,
+        (2.0f / 1.5f) * 1.25f, COL_TEXT, 1);
+    scene_node_set_size(htext, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
+    scene_layout_end(cli);
+
+    /* Карточка: фиксированная высота, во всю ширину. */
     WidgetNode* card = scene_layout_begin(
         cli, LAYOUT_STACK, LAYOUT_ALIGN_START, LAYOUT_ALIGN_START,
         0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
@@ -45,7 +56,7 @@ private void render_screen(void* ctx, Client* cli) {
     /* Контент карточки: сверху статус/имя/номер, снизу кнопка. */
     WidgetNode* col = scene_layout_begin(
         cli, LAYOUT_COLUMN, LAYOUT_ALIGN_START, LAYOUT_ALIGN_CENTER,
-        24.0f, 70.0f, 24.0f, 56.0f, 0.0f);
+        24.0f, 70.0f, 24.0f, 164.0f, 0.0f);
     scene_node_set_size(col, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
 
     WidgetNode* t1 = scene_add_text_ex(
@@ -56,7 +67,7 @@ private void render_screen(void* ctx, Client* cli) {
     WidgetNode* gap1 = scene_add_rect(
         cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
         0x00000000u, 0x00000000u, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-    scene_node_set_size(gap1, SIZE_FILL, 0.0f, SIZE_FIXED, 52.0f);
+    scene_node_set_size(gap1, SIZE_FILL, 0.0f, SIZE_FIXED, 22.0f);
 
     WidgetNode* t2 = scene_add_text_ex(
         cli, WIDGET_ID_NONE, st.contact_name, 1.35f, COL_TEXT, 1);
@@ -66,10 +77,6 @@ private void render_screen(void* ctx, Client* cli) {
         cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
         0x00000000u, 0x00000000u, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
     scene_node_set_size(gap2, SIZE_FILL, 0.0f, SIZE_FIXED, 14.0f);
-
-    WidgetNode* t3 = scene_add_text_ex(
-        cli, WIDGET_ID_NONE, st.contact_phone, 1.05f, COL_TEXT_MUTED, 1);
-    scene_node_set_size(t3, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
 
     /* Гибкий промежуток до кнопки. */
     WidgetNode* spacer = scene_add_rect(
