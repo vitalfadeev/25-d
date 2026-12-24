@@ -1,9 +1,7 @@
-/* cimports.c — единая точка импорта C-заголовков через ImportC.
- *
- * Этот файл компилируется LDC как C-модуль (ImportC), а D-модули проекта
- * импортируют его через `import cimports;`. Так используются объявления
- * системных библиотек (SDL3, OpenGL ES 3.0, libpng, libcsv, POSIX) и
- * заголовки самого проекта без ручного переписывания extern(C)-объявлений.
+/* cimports.c — C-мост ImportC: системные заголовки и ABI-протоколы.
+
+ * Домены, виджеты и экраны работают через D-модули (sys/, gfx/, ui_core/,
+ * client/runtime/) и не должны тянуть системные API напрямую.
  */
 
 #undef __SIZEOF_INT128__
@@ -37,16 +35,12 @@
 #include <png.h>
 #include <csv.h>
 
-#include "service/gui_server_protocol.h"
-#include "service/socket_poller.h"
-#include "service/contact_protocol.h"
-#include "contact_client.h"
-#include "service/phone_protocol.h"
-#include "phone_client.h"
-#include "client_common.h"
-#include "ui_low.h"
-#include "ui_widgets.h"
-#include "ui_scene.h"
+#include "protocol/ipc.h"
+#include "protocol/scene.h"
+#include "protocol/gui.h"
+#include "protocol/contact.h"
+#include "protocol/phone.h"
+#include "server/socket_poller.h"
 
 /* Вспомогательные обёртки для C-макросов/прозрачных union-ов glibc и SDL3,
  * которые ImportC не экспортирует в D напрямую. */
@@ -90,7 +84,6 @@ static inline Uint64 cb_SDL_WINDOW_OPENGL(void) {
 static inline Uint64 cb_SDL_WINDOW_RESIZABLE(void) {
     return SDL_WINDOW_RESIZABLE;
 }
-
 static inline int cb_SDL_GL_CONTEXT_PROFILE_ES(void) {
     return SDL_GL_CONTEXT_PROFILE_ES;
 }
@@ -112,9 +105,11 @@ static inline int cb_send_fd_buf(int sock_fd, const void *buf, size_t len, int f
     c->cmsg_type = SCM_RIGHTS;
     c->cmsg_len = CMSG_LEN(sizeof(int));
     memcpy(CMSG_DATA(c), &fd, sizeof(int));
-    return sendmsg(sock_fd, &hdr, 0);
+    return sendmsg(sock_fd, &hdr, MSG_NOSIGNAL);
 }
 
+/* Неблокирующее чтение: вызывающий код читает по готовности poll/epoll,
+ * а цикл чтения завершается на EAGAIN. */
 static inline ssize_t cb_recv_fd_buf(int sock_fd, void *buf, size_t len, int *out_fd) {
     struct iovec iov;
     iov.iov_base = buf;
@@ -127,7 +122,7 @@ static inline ssize_t cb_recv_fd_buf(int sock_fd, void *buf, size_t len, int *ou
     hdr.msg_iovlen = 1;
     hdr.msg_control = cb;
     hdr.msg_controllen = sizeof(cb);
-    ssize_t n = recvmsg(sock_fd, &hdr, 0);
+    ssize_t n = recvmsg(sock_fd, &hdr, MSG_DONTWAIT);
     if (out_fd) *out_fd = -1;
     if (n <= 0) return n;
     struct cmsghdr *c = CMSG_FIRSTHDR(&hdr);
@@ -140,8 +135,7 @@ static inline ssize_t cb_recv_fd_buf(int sock_fd, void *buf, size_t len, int *ou
     return n;
 }
 
-/* utf8proc (libutf8proc, Debian 13) — минимальные декларации для ImportC.
- * Заголовок libutf8proc-dev может отсутствовать; символы есть в libutf8proc.so.3. */
+/* utf8proc (libutf8proc) — минимальные декларации для ImportC. */
 #include <sys/types.h>
 typedef signed char        utf8proc_int8_t;
 typedef unsigned char      utf8proc_uint8_t;

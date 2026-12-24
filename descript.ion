@@ -1,20 +1,24 @@
-service/gui_server_protocol.h - протокол GUI-сервера (C-заголовок, импортируется через ImportC)
-client.d       - клиент: KioskClient, примитивы рисования, main()
-service/gui_server.d - GUI-сервер: main, SDL/EGL init, сокет, событийный цикл, BMFont/PNG loader, шейдер+рендер картинки, dispatch_frame
-client_common.d - общий модуль клиентов: сцена, SHM, строки, отправка/приём fd
-ui_low.d       - Шейдеры rect/text, компиляция, VBO, scratch, ui_emit_text/ui_measure_text/ui_truncate_text, ui_low_upload, ui_low_draw
-ui_scene.d     - hit-test по сцене и разворачивание виджетов
-ui_widgets.d   - ui_expand_button, ui_expand_listview, ui_expand_textline — раскладывают команды в примитивы через ui_low
-client2.d      - клиент со списком контактов из CSV (libcsv)
-client3.d      - клиент экрана активного вызова
-client4.d      - клиент формы добавления контакта (Textline + добавление в CSV)
-cimports.c     - C-мост для ImportC: системные заголовки и заголовки проекта
-Makefile       - сборка через ldc2 в режиме betterC
+Структура проекта:
+protocol/    — ABI-заголовки IPC: ipc.h (IpcHeader, IPC_MAX_PAYLOAD), scene.h, gui.h, contact.h, phone.h
+sys/         — системный слой: ipc.d (фрейминг + IpReader), utf8.d, net.d (Unix-сокеты)
+gfx/         — GL-слой: renderer.d (GLES3 шейдеры, VBO, шрифт, картинки)
+ui_core/     — независимый от GL UI-слой: text.d, color.d, canvas.d (UiCanvas/вершины), scene.d (арена Scene)
+ui_widget/   — виджеты: types.d, style.d, rect.d, text.d, image.d, button.d, textline.d, listview.d, ops.d (WidgetOps)
+server/      — GUI-сервер: main.d, frame.d (события/кадр), input.d, server.d, client_slots.d, client_protocol.d,
+               scene_query.d, listview_controller.d, font_loader.d, socket_poller.c/.h
+service/     — микросервисы: runtime/service_runtime.d (общий ServiceConn/poll-цикл),
+               contact/{store.d,service.d} -> service/contact_service,
+               phone/{state.d,service.d} -> service/phone_service
+client/      — клиенты: runtime/{types,scene_writer,session,loop,image}.d, links/{contact,phone}.d,
+               ui_kit/{theme,layout}.d, screen/{demo,contacts,call,new_contact}.d
+cimports.c   — C-мост для ImportC: системные заголовки, заголовки проекта, обёртки
+Makefile     — сборка через ldc2 в режиме betterC: server/gui_server, сервисы, app_client…app_client4
 
-app_client
-app_client2
-app_client3
-app_client4
-service/gui_server
-makefile.mk
-*.o
+Бинарники:
+server/gui_server       — GUI-сервер (SDL3 + GLES3, сцена, шрифты, ввод)
+service/contact_service — сервис контактов (владелец contact.csv)
+service/phone_service   — сервис телефона (звонки)
+app_client              — демо-экран (картинка)
+app_client2             — список контактов (ListView)
+app_client3             — экран активного звонка
+app_client4             — форма добавления контакта

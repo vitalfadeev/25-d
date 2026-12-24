@@ -2,6 +2,6 @@
 # sudo usermod -aG video,input $USER
 
 make run
-killall contact
-killall phone
+killall contact_service
+killall phone_service
 killall gui_server
