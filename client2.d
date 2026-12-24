@@ -414,25 +414,8 @@ extern(C) int main(int argc, char** argv) {
                 memmove(rx_buf.ptr, rx_buf.ptr + m.sizeof, rx_len - m.sizeof);
                 rx_len -= m.sizeof;
 
-                if (m.type == MOUSE_CLICK && m.widget_id == WIDGET_ID_CONTACTS) {
-                    ListviewWidget lv_geom = ListviewWidget.init;
-                    lv_geom.y = LV_Y;
-                    lv_geom.h = contact_listview_height(&cli);
-                    lv_geom.selected_index = selected_index;
-                    lv_geom.item_count = g_contact_count;
-                    int row = listview_row_at_y(&lv_geom, m.y);
-                    if (row >= 0 && row < g_contact_count && row != selected_index) {
-                        selected_index = row;
-                        need_redraw = 1;
-                    }
-                } else if (m.type == MOUSE_ACTIVATE &&
-                           m.widget_id == WIDGET_ID_CONTACTS) {
-                    if (selected_index >= 0 && selected_index < g_contact_count) {
-                        launch_call_screen(g_contacts[selected_index].name.ptr,
-                                           g_contacts[selected_index].phone.ptr);
-                    }
-                } else if (m.type == MOUSE_CLICK &&
-                           m.widget_id == WIDGET_ID_ADD_BTN) {
+                if (m.type == MOUSE_CLICK &&
+                    m.widget_id == WIDGET_ID_ADD_BTN) {
                     fprintf(stderr, "[Client2] Button 'Добавить' clicked (%.0f,%.0f)\n",
                             m.x, m.y);
                     launch_add_contact_screen();
@@ -448,10 +431,23 @@ extern(C) int main(int argc, char** argv) {
                     lvm.selected_index >= 0 && lvm.selected_index < g_contact_count) {
                     selected_index = lvm.selected_index;
                     need_redraw = 1;
-                    fprintf(stderr, "[Client2] Стрелки: Имя='%s', Телефон='%s' (row %d)\n",
+                    fprintf(stderr, "[Client2] Выбрана строка: Имя='%s', Телефон='%s' (row %d)\n",
                             g_contacts[selected_index].name.ptr,
                             g_contacts[selected_index].phone.ptr,
                             selected_index);
+                }
+            } else if (cmd == MSG_LIST_ITEM_ACTIVATED) {
+                if (rx_len < ListItemActivatedMsg.sizeof) break;
+                ListItemActivatedMsg lam;
+                memcpy(cast(void*)&lam, cast(const(void)*)rx_buf.ptr, lam.sizeof);
+                memmove(rx_buf.ptr, rx_buf.ptr + lam.sizeof, rx_len - lam.sizeof);
+                rx_len -= lam.sizeof;
+
+                if (lam.widget_id == WIDGET_ID_CONTACTS &&
+                    lam.index >= 0 && lam.index < g_contact_count) {
+                    selected_index = lam.index;
+                    launch_call_screen(g_contacts[selected_index].name.ptr,
+                                       g_contacts[selected_index].phone.ptr);
                 }
             } else {
                 memmove(rx_buf.ptr, rx_buf.ptr + 1, rx_len - 1);

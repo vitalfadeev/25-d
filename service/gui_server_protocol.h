@@ -13,8 +13,9 @@
 #define MSG_FOCUS            4
 #define MSG_ATTACH_IMAGE     5
 #define MSG_MOUSE_EVENT      6
-#define MSG_LISTVIEW_CHANGED 7   /* НОВОЕ: сервер изменил selected_index в ListView */
+#define MSG_LISTVIEW_CHANGED 7   /* сервер изменил selected_index в ListView */
 #define MSG_KEY_EVENT        8   /* клавиатурный ввод для Textline */
+#define MSG_LIST_ITEM_ACTIVATED 9 /* активация строки ListView (двойной клик / Enter) */
 
 /* Специальные клавиши в KeyEventMsg.key (0 — обычный текстовый ввод) */
 #define KEY_NONE       0
@@ -25,8 +26,7 @@
 #define MOUSE_DOWN        1   /* deprecated: server-side only */
 #define MOUSE_UP          2   /* deprecated: server-side only */
 #define MOUSE_WHEEL       3   /* deprecated: server-side only */
-#define MOUSE_CLICK       4   /* НОВОЕ: press+release на одном виджете */
-#define MOUSE_ACTIVATE    5   /* активация выбранного виджета клавишей Enter */
+#define MOUSE_CLICK       4   /* press+release на одном виджете */
 
 /* Универсальный «нет id / не интерактивный виджет» */
 #define WIDGET_ID_NONE   (-1)
@@ -48,6 +48,13 @@ typedef struct {
     int32_t widget_id;       /* ID виджета ListView */
     int32_t selected_index;  /* Новый выбранный индекс */
 } ListviewChangedMsg;
+
+typedef struct {
+    uint8_t cmd;             /* MSG_LIST_ITEM_ACTIVATED */
+    uint8_t pad[3];
+    int32_t widget_id;       /* ID виджета ListView */
+    int32_t index;           /* Индекс активированной строки */
+} ListItemActivatedMsg;
 
 typedef struct {
     uint8_t  cmd;            /* MSG_KEY_EVENT */

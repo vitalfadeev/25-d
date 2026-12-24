@@ -252,21 +252,6 @@ extern(C) int main(int argc, char** argv) {
                         fprintf(stderr, "[Client] Button 'Отмена операции' clicked (%.0f,%.0f)\n",
                                 m.x, m.y);
                         break;
-                    case WIDGET_ID_LISTVIEW: {
-                        ListviewWidget lv_geom = ListviewWidget.init;
-                        lv_geom.y = LV_Y;
-                        lv_geom.h = LV_H;
-                        lv_geom.selected_index = selected_index;
-                        lv_geom.item_count = DEMO_ITEM_COUNT;
-                        int row = listview_row_at_y(&lv_geom, m.y);
-                        if (row >= 0 && row < DEMO_ITEM_COUNT && row != selected_index) {
-                            selected_index = row;
-                            fprintf(stderr, "[Client] listview row %d '%s'\n",
-                                    row, demo_items[row]);
-                            need_redraw = 1;
-                        }
-                        break;
-                    }
                     default:
                         break;
                 }
@@ -281,6 +266,19 @@ extern(C) int main(int argc, char** argv) {
                     lvm.selected_index >= 0 && lvm.selected_index < DEMO_ITEM_COUNT) {
                     selected_index = lvm.selected_index;
                     need_redraw = 1;
+                }
+            } else if (cmd == MSG_LIST_ITEM_ACTIVATED) {
+                if (rx_len < ListItemActivatedMsg.sizeof) break;
+                ListItemActivatedMsg lam;
+                memcpy(cast(void*)&lam, cast(const(void)*)rx_buf.ptr, lam.sizeof);
+                memmove(rx_buf.ptr, rx_buf.ptr + lam.sizeof, rx_len - lam.sizeof);
+                rx_len -= lam.sizeof;
+                if (lam.widget_id == WIDGET_ID_LISTVIEW &&
+                    lam.index >= 0 && lam.index < DEMO_ITEM_COUNT) {
+                    selected_index = lam.index;
+                    need_redraw = 1;
+                    fprintf(stderr, "[Client] listview item %d activated: '%s'\n",
+                            lam.index, demo_items[lam.index]);
                 }
             } else {
                 memmove(rx_buf.ptr, rx_buf.ptr + 1, rx_len - 1);

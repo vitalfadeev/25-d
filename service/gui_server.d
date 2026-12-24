@@ -3,14 +3,17 @@
  * Обработка мыши полностью на сервере:
  *   - MOUSE_DOWN: hit-test → запоминаем widget_id + scene_id + кнопку
  *   - MOUSE_UP:   проверяем, что сцена не перестроена и widget_id тот же
- *                 → шлём клиенту MOUSE_CLICK с widget_id
+ *                 → для обычных виджетов шлём MOUSE_CLICK с widget_id
+ *                 → для ListView одиночный клик меняет selected_index
+ *                   и шлёт MSG_LISTVIEW_CHANGED, двойной клик шлёт
+ *                   MSG_LIST_ITEM_ACTIVATED
  *
  * Навигация клавиатурой по ListView:
  *   - SDLK_UP / SDLK_DOWN: меняем selected_index в SHM, перерисовываем
  *     и отправляем клиенту MSG_LISTVIEW_CHANGED.
  *   - SDLK_HOME / SDLK_END: выбираем первую / последнюю строку ListView.
- *   - SDLK_RETURN / SDLK_KP_ENTER: синтезируем MOUSE_CLICK по центру
- *     выбранной строки ListView (или первой кнопки) и отправляем клиенту.
+ *   - SDLK_RETURN / SDLK_KP_ENTER: отправляем MSG_LIST_ITEM_ACTIVATED для
+ *     выбранной строки ListView (или MOUSE_CLICK для первой кнопки).
  */
 
 module gui_server;
@@ -151,6 +154,8 @@ enum int   MAX_LV_SCROLL           = 8;
 enum float LV_SCROLL_TAU           = 0.055f;  /* с */
 enum float LV_SCROLL_MAX_SPEED     = 500.0f;  /* строк/с */
 enum float LV_SCROLL_EPS           = 0.015f;  /* порог фиксации */
+enum ulong DOUBLE_CLICK_MS         = 400;     /* окно двойного клика, мс */
+enum float DOUBLE_CLICK_DIST       = 12.0f;   /* допуск по координатам, px */
 
 private struct ListviewAnimState {
     int     valid;
@@ -179,6 +184,13 @@ struct ClientSlot {
     uint32_t press_scene_id;
     uint8_t  press_button;
 
+    int      last_lv_click_valid;
+    uint64_t last_lv_click_ms;
+    int32_t  last_lv_widget_id;
+    int32_t  last_lv_index;
+    float    last_lv_x;
+    float    last_lv_y;
+
     ListviewAnimState[MAX_LV_SCROLL] lv_anim;
 }
 
@@ -194,6 +206,26 @@ private int send_font_fd(int sock_fd, int font_fd, uint32_t cid) {
     payload.cmd = MSG_HELLO;
     payload.cid = cid;
     return cb_send_fd_buf(sock_fd, &payload, payload.sizeof, font_fd);
+}
+
+private void send_listview_changed(ClientSlot* slot, int32_t widget_id,
+                                   int32_t index) {
+    if (!slot || !slot.active || slot.sock_fd < 0) return;
+    ListviewChangedMsg msg = ListviewChangedMsg.init;
+    msg.cmd            = MSG_LISTVIEW_CHANGED;
+    msg.widget_id      = widget_id;
+    msg.selected_index = index;
+    send(slot.sock_fd, cast(const(void)*)&msg, msg.sizeof, MSG_NOSIGNAL);
+}
+
+private void send_list_item_activated(ClientSlot* slot, int32_t widget_id,
+                                      int32_t index) {
+    if (!slot || !slot.active || slot.sock_fd < 0) return;
+    ListItemActivatedMsg msg = ListItemActivatedMsg.init;
+    msg.cmd       = MSG_LIST_ITEM_ACTIVATED;
+    msg.widget_id = widget_id;
+    msg.index     = index;
+    send(slot.sock_fd, cast(const(void)*)&msg, msg.sizeof, MSG_NOSIGNAL);
 }
 
 private void detach_scene(ClientSlot* s) {
@@ -387,14 +419,7 @@ private void server_activate_selected_widget(ClientSlot* slot) {
             total >= ListviewWidget.sizeof) {
             ListviewWidget* lv = cast(ListviewWidget*)w;
             if (lv.selected_index >= 0 && lv.selected_index < lv.item_count) {
-                MouseEventMsg cm = MouseEventMsg.init;
-                cm.cmd       = MSG_MOUSE_EVENT;
-                cm.type      = MOUSE_ACTIVATE;
-                cm.button    = 1;
-                cm.widget_id = w.widget_id;
-                cm.x         = lv.x + lv.w * 0.5f;
-                cm.y         = listview_center_row_top(lv) + LV_ROW_H * 0.5f;
-                send(slot.sock_fd, cast(const(void)*)&cm, cm.sizeof, MSG_NOSIGNAL);
+                send_list_item_activated(slot, w.widget_id, lv.selected_index);
                 return;
             }
         }
@@ -421,6 +446,57 @@ private void server_activate_selected_widget(ClientSlot* slot) {
             return;
         }
         off += total;
+    }
+}
+
+/* Одиночный клик по строке ListView: выделяет её и при изменении шлёт
+ * MSG_LISTVIEW_CHANGED. Второй клик по тому же месту в пределах окна
+ * двойного клика отправляет MSG_LIST_ITEM_ACTIVATED. */
+private void handle_listview_click(ClientSlot* slot, ListviewWidget* lv,
+                                   float fx, float fy,
+                                   int* need_upload, int* redraw) {
+    if (!slot || !lv || lv.item_count <= 0) return;
+
+    int32_t row = listview_row_at_y(lv, fy);
+    if (row < 0 || row >= lv.item_count) {
+        slot.last_lv_click_valid = 0;
+        return;
+    }
+
+    uint64_t now = SDL_GetTicks();
+    int is_double = 0;
+    if (slot.last_lv_click_valid &&
+        slot.last_lv_widget_id == lv.widget.widget_id) {
+        uint64_t dt = now >= slot.last_lv_click_ms
+                    ? now - slot.last_lv_click_ms : 0;
+        float dx = fx - slot.last_lv_x;
+        if (dx < 0.0f) dx = -dx;
+        float dy = fy - slot.last_lv_y;
+        if (dy < 0.0f) dy = -dy;
+        if (dt <= DOUBLE_CLICK_MS && dx <= DOUBLE_CLICK_DIST &&
+            dy <= DOUBLE_CLICK_DIST)
+            is_double = 1;
+    }
+
+    if (is_double) {
+        int32_t index = slot.last_lv_index;
+        slot.last_lv_click_valid = 0;
+        send_list_item_activated(slot, lv.widget.widget_id, index);
+        return;
+    }
+
+    slot.last_lv_click_valid = 1;
+    slot.last_lv_click_ms = now;
+    slot.last_lv_widget_id = lv.widget.widget_id;
+    slot.last_lv_index = row;
+    slot.last_lv_x = fx;
+    slot.last_lv_y = fy;
+
+    if (row != lv.selected_index) {
+        lv.selected_index = row;
+        if (need_upload) *need_upload = 1;
+        if (redraw) *redraw = 1;
+        send_listview_changed(slot, lv.widget.widget_id, row);
     }
 }
 
@@ -792,13 +868,8 @@ extern(C) int main(int argc, char** argv) {
                                                              &wid, &new_idx)) {
                             need_upload = 1;
 
-                            if (wid != WIDGET_ID_NONE) {
-                                ListviewChangedMsg msg = ListviewChangedMsg.init;
-                                msg.cmd            = MSG_LISTVIEW_CHANGED;
-                                msg.widget_id      = wid;
-                                msg.selected_index = new_idx;
-                                send(slot.sock_fd, cast(const(void)*)&msg, msg.sizeof, MSG_NOSIGNAL);
-                            }
+                            if (wid != WIDGET_ID_NONE)
+                                send_listview_changed(slot, wid, new_idx);
                         }
                     }
                 } else if (ev.key.key == SDLK_RETURN || ev.key.key == SDLK_KP_ENTER) {
@@ -840,24 +911,36 @@ extern(C) int main(int argc, char** argv) {
                         slot.press_button   = ev.button.button;
                     } else { /* MOUSE_BUTTON_UP */
                         uint32_t cur_sid = slot.scene ? slot.scene.scene_id : 0;
+                        int handled_listview = 0;
                         if (slot.press_widget_id != WIDGET_ID_NONE &&
                             cur_sid == slot.press_scene_id) {
                             int wi_off = scene_hit_test(slot.scene, fx, fy);
                             if (wi_off >= 0) {
-                                int32_t cur_wid = scene_widget_at(slot.scene, cast(uint32_t)wi_off).widget_id;
+                                Widget* hit = scene_widget_at(slot.scene, cast(uint32_t)wi_off);
+                                int32_t cur_wid = hit.widget_id;
                                 if (cur_wid == slot.press_widget_id &&
                                     ev.button.button == slot.press_button) {
-                                    MouseEventMsg cm = MouseEventMsg.init;
-                                    cm.cmd       = MSG_MOUSE_EVENT;
-                                    cm.type      = MOUSE_CLICK;
-                                    cm.button    = ev.button.button;
-                                    cm.widget_id = cur_wid;
-                                    cm.x         = fx;
-                                    cm.y         = fy;
-                                    send(slot.sock_fd, cast(const(void)*)&cm, cm.sizeof, MSG_NOSIGNAL);
+                                    if (hit.type == WIDGET_LISTVIEW &&
+                                        hit.size >= ListviewWidget.sizeof) {
+                                        handle_listview_click(slot,
+                                            cast(ListviewWidget*)hit,
+                                            fx, fy, &need_upload, &redraw);
+                                        handled_listview = 1;
+                                    } else {
+                                        MouseEventMsg cm = MouseEventMsg.init;
+                                        cm.cmd       = MSG_MOUSE_EVENT;
+                                        cm.type      = MOUSE_CLICK;
+                                        cm.button    = ev.button.button;
+                                        cm.widget_id = cur_wid;
+                                        cm.x         = fx;
+                                        cm.y         = fy;
+                                        send(slot.sock_fd, cast(const(void)*)&cm, cm.sizeof, MSG_NOSIGNAL);
+                                    }
                                 }
                             }
                         }
+                        if (!handled_listview)
+                            slot.last_lv_click_valid = 0;
                         slot.press_widget_id = WIDGET_ID_NONE;
                         slot.press_scene_id  = 0;
                         slot.press_button    = 0;

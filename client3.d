@@ -167,6 +167,11 @@ extern(C) int main(int argc, char** argv) {
                 memmove(rx_buf.ptr, rx_buf.ptr + ListviewChangedMsg.sizeof,
                         rx_len - ListviewChangedMsg.sizeof);
                 rx_len -= ListviewChangedMsg.sizeof;
+            } else if (cmd == MSG_LIST_ITEM_ACTIVATED) {
+                if (rx_len < ListItemActivatedMsg.sizeof) break;
+                memmove(rx_buf.ptr, rx_buf.ptr + ListItemActivatedMsg.sizeof,
+                        rx_len - ListItemActivatedMsg.sizeof);
+                rx_len -= ListItemActivatedMsg.sizeof;
             } else {
                 memmove(rx_buf.ptr, rx_buf.ptr + 1, rx_len - 1);
                 rx_len--;
