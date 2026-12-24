@@ -7,7 +7,9 @@
 #                    libpng-dev libcsv-dev pkg-config
 
 DC      ?= ldc2
+CC      ?= cc
 DFLAGS  ?= -O2
+CFLAGS  ?= -O2
 LDFLAGS ?=
 
 PKG_CONFIG  ?= pkg-config
@@ -19,7 +21,7 @@ SDL3_LIBS   := $(shell $(PKG_CONFIG) --libs   sdl3  2>/dev/null || echo -lSDL3)
 # Флаги препроцессора для C-модуля ImportC (LDC передаёт их через -P=...)
 IMPORTC_CPPFLAGS := $(foreach f,$(SDL3_CFLAGS) $(PNG_CFLAGS),-P=$(f))
 
-GUI_SERVER_LIBS := $(SDL3_LIBS) -lGLESv2 $(PNG_LIBS) -l:libutf8proc.so.3
+GUI_SERVER_LIBS := $(SDL3_LIBS) -lGLESv2 $(PNG_LIBS) -l:libutf8proc.so.3 -lpthread
 GUI_SERVER_LIBS_LDC := $(addprefix -L,$(GUI_SERVER_LIBS))
 
 GUI_SERVER_BIN := service/gui_server
@@ -31,7 +33,8 @@ CLIENT3_BIN := app_client3
 CLIENT4_BIN := app_client4
 
 GUI_SERVER_SRCS    := service/gui_server.d ui_scene.d ui_low.d ui_widgets.d cimports.c
-GUI_SERVER_HEADERS := service/gui_server_protocol.h ui_low.h ui_widgets.h ui_scene.h
+GUI_SERVER_HEADERS := service/gui_server_protocol.h service/socket_poller.h ui_low.h ui_widgets.h ui_scene.h
+SOCKET_POLLER_OBJ := service/socket_poller.o
 SERVICE_SRCS   := service/contact.d cimports.c
 SERVICE_HEADERS := service/contact_protocol.h contact_client.h
 PHONE_SRCS     := service/phone.d cimports.c
@@ -76,9 +79,12 @@ client2: $(CLIENT2_BIN)
 client3: $(CLIENT3_BIN)
 client4: $(CLIENT4_BIN)
 
-$(GUI_SERVER_BIN): $(GUI_SERVER_SRCS) $(GUI_SERVER_HEADERS)
+$(SOCKET_POLLER_OBJ): service/socket_poller.c service/socket_poller.h
+	$(CC) $(CFLAGS) -std=c11 -pthread -c service/socket_poller.c -o $@ $(SDL3_CFLAGS)
+
+$(GUI_SERVER_BIN): $(GUI_SERVER_SRCS) $(GUI_SERVER_HEADERS) $(SOCKET_POLLER_OBJ)
 	$(DC) $(DFLAGS) -betterC $(GUI_SERVER_SRCS) -I. $(IMPORTC_CPPFLAGS) \
-	    $(LDFLAGS) -of=$@ $(GUI_SERVER_LIBS_LDC)
+	    $(LDFLAGS) -of=$@ $(SOCKET_POLLER_OBJ) $(GUI_SERVER_LIBS_LDC)
 
 $(CLIENT_BIN): client.d $(COMMON_SRCS) $(COMMON_HEADERS)
 	$(DC) $(DFLAGS_CLIENT) -betterC client.d $(COMMON_SRCS) -I. \
@@ -119,7 +125,7 @@ run: all
 	#./$(CLIENT3_BIN)
 
 clean:
-	rm -f $(GUI_SERVER_BIN) $(SERVICE_BIN) $(PHONE_BIN) $(CLIENT_BIN) $(CLIENT2_BIN) $(CLIENT3_BIN) $(CLIENT4_BIN) *.o
+	rm -f $(GUI_SERVER_BIN) $(SERVICE_BIN) $(PHONE_BIN) $(CLIENT_BIN) $(CLIENT2_BIN) $(CLIENT3_BIN) $(CLIENT4_BIN) $(SOCKET_POLLER_OBJ) *.o
 
 help:
 	@echo "Цели:"

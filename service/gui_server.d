@@ -18,6 +18,7 @@ module gui_server;
 import cimports;
 
 enum int MAX_CLIENTS = 16;
+enum int LISTEN_SLOT = MAX_CLIENTS;
 static int g_win_pt_w = 0, g_win_pt_h = 0;
 
 private uint8_t* image_pixels(ClientImageBuffer* ib) {
@@ -161,6 +162,7 @@ struct ClientSlot {
     int active;
     int sock_fd;
     uint32_t id;
+    uint32_t generation;
 
     int scene_shm_fd;
     size_t scene_shm_size;
@@ -461,58 +463,71 @@ private uint32_t decode_utf8_cp(ref const(uint8_t)* str) {
 
 /* ======================== Обработка сообщений ======================== */
 
-private void handle_client_message(ClientSlot* slot, ClientSlot* clients,
-                                   int* active_slot, int i, int* need_upload) {
-    uint8_t cmd = 0;
-    int nfd = -1;
-    ssize_t n = cb_recv_fd_buf(slot.sock_fd, &cmd, 1, &nfd);
-    if (n > 0) {
-        if (cmd == MSG_ATTACH_SHM) {
-            c_stat_t st;
-            if (nfd >= 0 && fstat(nfd, &st) == 0 &&
-                cast(size_t)st.st_size >= Scene.sizeof) {
-                detach_scene(slot);
-                void* m = mmap(null, cast(size_t)st.st_size, PROT_READ | PROT_WRITE,
-                               MAP_SHARED, nfd, 0);
-                if (cast(void*)m != MAP_FAILED) {
-                    slot.scene_shm_fd = nfd;
-                    slot.scene_shm_size = cast(size_t)st.st_size;
-                    slot.scene = cast(Scene*)m;
-                    if (i == *active_slot) *need_upload = 1;
-                } else close(nfd);
+/* Читает все доступные сообщения клиента. Возвращает 1, если клиент
+ * остаётся подключён (тогда fd нужно вернуть в epoll), и 0 после закрытия. */
+private int handle_client_message(ClientSlot* slot, ClientSlot* clients,
+                                   int* active_slot, int i, int* need_upload,
+                                   void* poller) {
+    for (;;) {
+        uint8_t cmd = 0;
+        int nfd = -1;
+        ssize_t n = cb_recv_fd_buf(slot.sock_fd, &cmd, 1, &nfd);
+
+        if (n > 0) {
+            if (cmd == MSG_ATTACH_SHM) {
+                c_stat_t st;
+                if (nfd >= 0 && fstat(nfd, &st) == 0 &&
+                    cast(size_t)st.st_size >= Scene.sizeof) {
+                    detach_scene(slot);
+                    void* m = mmap(null, cast(size_t)st.st_size, PROT_READ | PROT_WRITE,
+                                   MAP_SHARED, nfd, 0);
+                    if (cast(void*)m != MAP_FAILED) {
+                        slot.scene_shm_fd = nfd;
+                        slot.scene_shm_size = cast(size_t)st.st_size;
+                        slot.scene = cast(Scene*)m;
+                        if (i == *active_slot) *need_upload = 1;
+                    } else close(nfd);
+                } else if (nfd >= 0) close(nfd);
+            } else if (cmd == MSG_ATTACH_IMAGE) {
+                c_stat_t st;
+                if (nfd >= 0 && fstat(nfd, &st) == 0 &&
+                    cast(size_t)st.st_size >= ClientImageBuffer.sizeof) {
+                    void* m = mmap(null, cast(size_t)st.st_size, PROT_READ,
+                                   MAP_SHARED, nfd, 0);
+                    if (cast(void*)m != MAP_FAILED) {
+                        ClientImageBuffer* ib = cast(ClientImageBuffer*)m;
+                        size_t need = calc_image_buffer_size(ib.img_width,
+                                                              ib.img_height);
+                        if (cast(size_t)st.st_size >= need &&
+                            ib.img_width > 0 && ib.img_height > 0) {
+                            detach_image(slot);
+                            slot.img_shm_fd = nfd;
+                            slot.img_shm_size = cast(size_t)st.st_size;
+                            slot.img_buf = ib;
+                            slot.img_dirty = 1;
+                        } else { munmap(m, cast(size_t)st.st_size); close(nfd); }
+                    } else close(nfd);
+                } else if (nfd >= 0) close(nfd);
+            } else if (cmd == MSG_FOCUS) {
+                if (nfd >= 0) close(nfd);
+                *active_slot = i; *need_upload = 1;
+            } else if (cmd == MSG_COMMIT) {
+                if (nfd >= 0) close(nfd);
+                if (i == *active_slot) *need_upload = 1;
             } else if (nfd >= 0) close(nfd);
-        } else if (cmd == MSG_ATTACH_IMAGE) {
-            c_stat_t st;
-            if (nfd >= 0 && fstat(nfd, &st) == 0 &&
-                cast(size_t)st.st_size >= ClientImageBuffer.sizeof) {
-                void* m = mmap(null, cast(size_t)st.st_size, PROT_READ,
-                               MAP_SHARED, nfd, 0);
-                if (cast(void*)m != MAP_FAILED) {
-                    ClientImageBuffer* ib = cast(ClientImageBuffer*)m;
-                    size_t need = calc_image_buffer_size(ib.img_width,
-                                                          ib.img_height);
-                    if (cast(size_t)st.st_size >= need &&
-                        ib.img_width > 0 && ib.img_height > 0) {
-                        detach_image(slot);
-                        slot.img_shm_fd = nfd;
-                        slot.img_shm_size = cast(size_t)st.st_size;
-                        slot.img_buf = ib;
-                        slot.img_dirty = 1;
-                    } else { munmap(m, cast(size_t)st.st_size); close(nfd); }
-                } else close(nfd);
-            } else if (nfd >= 0) close(nfd);
-        } else if (cmd == MSG_FOCUS) {
-            if (nfd >= 0) close(nfd);
-            *active_slot = i; *need_upload = 1;
-        } else if (cmd == MSG_COMMIT) {
-            if (nfd >= 0) close(nfd);
-            if (i == *active_slot) *need_upload = 1;
-        } else if (nfd >= 0) close(nfd);
-    } else if (n == 0 || (n < 0 && errno != EAGAIN && errno != CB_EWOULDBLOCK)) {
+            continue;
+        }
+
+        if (n < 0 && errno == EINTR) continue;
+        if (n < 0 && (errno == EAGAIN || errno == CB_EWOULDBLOCK)) return 1;
+
         fprintf(stderr, "[GuiServer] client #%u disconnected\n", slot.id);
+        int old_fd = slot.sock_fd;
+        uint32_t gen = slot.generation;
+        cb_poller_del(poller, old_fd, i, gen);
         detach_scene(slot);
         detach_image(slot);
-        close(slot.sock_fd);
+        close(old_fd);
         slot.sock_fd = -1;
         slot.active = 0;
         slot.press_widget_id = WIDGET_ID_NONE;
@@ -523,7 +538,66 @@ private void handle_client_message(ClientSlot* slot, ClientSlot* clients,
             for (int j = 0; j < MAX_CLIENTS; j++)
                 if (clients[j].active) { *active_slot = j; *need_upload = 1; break; }
         }
+        return 0;
     }
+}
+
+/* Принимает все ожидающие подключения и регистрирует клиентские fd
+ * в фоновом epoll-потоке. */
+private void accept_new_clients(int lsock, int font_fd, ClientSlot* clients,
+                                int* active_slot, uint32_t* next_id,
+                                int* need_upload, int* redraw, void* poller) {
+    for (;;) {
+        int cfd = cb_accept4(lsock, SOCK_NONBLOCK);
+        if (cfd < 0) {
+            if (errno == EINTR) continue;
+            if (errno != EAGAIN && errno != CB_EWOULDBLOCK)
+                perror("accept4");
+            break;
+        }
+
+        *redraw = 1;
+        int sl = -1;
+        for (int i = 0; i < MAX_CLIENTS; i++) {
+            if (!clients[i].active) { sl = i; break; }
+        }
+        if (sl < 0) {
+            close(cfd);
+            continue;
+        }
+
+        uint32_t gen = clients[sl].generation + 1;
+        if (gen == 0) gen = 1;
+        memset(&clients[sl], 0, ClientSlot.sizeof);
+        clients[sl].active = 1;
+        clients[sl].sock_fd = cfd;
+        clients[sl].id = (*next_id)++;
+        clients[sl].generation = gen;
+        clients[sl].scene_shm_fd = -1;
+        clients[sl].img_shm_fd = -1;
+        clients[sl].press_widget_id = WIDGET_ID_NONE;
+
+        if (send_font_fd(cfd, font_fd, clients[sl].id) < 0) {
+            perror("send hello");
+            close(cfd);
+            clients[sl].active = 0;
+            clients[sl].sock_fd = -1;
+            continue;
+        }
+        if (cb_poller_add(poller, cfd, sl, gen) < 0) {
+            fprintf(stderr, "[GuiServer] poller add failed fd=%d slot=%d\n",
+                    cfd, sl);
+            close(cfd);
+            clients[sl].active = 0;
+            clients[sl].sock_fd = -1;
+            continue;
+        }
+
+        *active_slot = sl;
+        fprintf(stderr, "[GuiServer] client #%u connected\n", clients[sl].id);
+    }
+
+    cb_poller_rearm(poller, lsock, LISTEN_SLOT, 0);
 }
 
 /* ======================== main ======================== */
@@ -541,9 +615,6 @@ extern(C) int main(int argc, char** argv) {
         listen(lsock, 16) < 0) {
         perror("bind/listen"); return 1;
     }
-
-    int ep = epoll_create1(EPOLL_CLOEXEC);
-    if (ep < 0) { perror("epoll_create1"); return 1; }
 
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()); return 1;
@@ -619,6 +690,21 @@ extern(C) int main(int argc, char** argv) {
     if (ui.tex_atlas) glDeleteTextures(1, &ui.tex_atlas);
     ui.tex_atlas = font_atlas;
 
+    uint32_t gui_event_type = SDL_RegisterEvents(1);
+    if (gui_event_type == 0) {
+        fprintf(stderr, "[GuiServer] SDL_RegisterEvents failed: %s\n",
+                SDL_GetError());
+        return 1;
+    }
+
+    void* poller = cb_poller_create(gui_event_type, MAX_CLIENTS + 1);
+    if (!poller || cb_poller_start(poller) < 0 ||
+        cb_poller_add(poller, lsock, LISTEN_SLOT, 0) < 0) {
+        fprintf(stderr, "[GuiServer] socket poller init failed\n");
+        cb_poller_destroy(poller);
+        return 1;
+    }
+
     ClientSlot[MAX_CLIENTS] clients;
     for (int i = 0; i < MAX_CLIENTS; i++) {
         memset(&clients[i], 0, ClientSlot.sizeof);
@@ -636,14 +722,34 @@ extern(C) int main(int argc, char** argv) {
     int lv_animating = 0;
     uint64_t last_ticks = SDL_GetTicks();
     while (running) {
-        /* Ждём событие SDL с коротким таймаутом: цикл не крутится вхолостую,
-           а сокеты и подключения опрашиваются неблокирующе через epoll.
-           Во время анимации скролла просыпаемся чаще. */
+        /* Без анимации ждём событие SDL блокирующе; фоновый epoll-поток
+           будит нас через SDL_PushEvent(). Во время анимации просыпаемся
+           каждые 16 мс, чтобы обновлять кадр. */
         SDL_Event ev;
-        bool have_ev = SDL_WaitEventTimeout(&ev, lv_animating ? 4 : 16);
+        bool have_ev = lv_animating
+                     ? SDL_WaitEventTimeout(&ev, 16)
+                     : SDL_WaitEvent(&ev);
         if (have_ev) redraw = 1;
         while (have_ev) {
-            if (ev.type == SDL_EVENT_QUIT) running = 0;
+            if (ev.type == gui_event_type) {
+                int si = cast(int)cast(size_t)ev.user.data1;
+                uint32_t sgen = cast(uint32_t)cast(size_t)ev.user.data2;
+                if (si == LISTEN_SLOT) {
+                    accept_new_clients(lsock, font_fd, clients.ptr,
+                                       &active_slot, &next_id, &need_upload,
+                                       &redraw, poller);
+                    redraw = 1;
+                } else if (si >= 0 && si < MAX_CLIENTS &&
+                           clients[si].active &&
+                           clients[si].generation == sgen) {
+                    redraw = 1;
+                    if (handle_client_message(&clients[si], clients.ptr,
+                                              &active_slot, si, &need_upload,
+                                              poller)) {
+                        cb_poller_rearm(poller, clients[si].sock_fd, si, sgen);
+                    }
+                }
+            } else if (ev.type == SDL_EVENT_QUIT) running = 0;
             else if (ev.type == SDL_EVENT_WINDOW_RESIZED ||
                      ev.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
                 SDL_GetWindowSizeInPixels(win, &win_w, &win_h);
@@ -761,52 +867,6 @@ extern(C) int main(int argc, char** argv) {
             have_ev = SDL_PollEvent(&ev);
         }
 
-        int cfd = cb_accept4(lsock, SOCK_NONBLOCK);
-        if (cfd >= 0) {
-            redraw = 1;
-            int sl = -1;
-            for (int i = 0; i < MAX_CLIENTS; i++)
-                if (!clients[i].active) { sl = i; break; }
-            if (sl >= 0) {
-                memset(&clients[sl], 0, ClientSlot.sizeof);
-                clients[sl].active = 1;
-                clients[sl].sock_fd = cfd;
-                clients[sl].id = next_id++;
-                clients[sl].scene_shm_fd = -1;
-                clients[sl].img_shm_fd = -1;
-                clients[sl].press_widget_id = WIDGET_ID_NONE;
-                send_font_fd(cfd, font_fd, clients[sl].id);
-                active_slot = sl;
-                epoll_event eev = epoll_event.init;
-                eev.events = EPOLLIN;
-                eev.data.u32 = cast(uint32_t)sl;
-                if (epoll_ctl(ep, EPOLL_CTL_ADD, cfd, &eev) < 0) {
-                    perror("epoll_ctl ADD");
-                    close(cfd);
-                    clients[sl].active = 0;
-                    clients[sl].sock_fd = -1;
-                } else {
-                    fprintf(stderr, "[GuiServer] client #%u connected\n",
-                            clients[sl].id);
-                }
-            } else close(cfd);
-        }
-
-        epoll_event[MAX_CLIENTS] evs;
-        int nev = epoll_wait(ep, evs.ptr, MAX_CLIENTS, 0);
-        if (nev < 0 && errno != EINTR) {
-            perror("epoll_wait");
-        } else {
-            if (nev > 0) redraw = 1;
-            for (int e = 0; e < nev; e++) {
-                int i = cast(int)evs[e].data.u32;
-                if (i < 0 || i >= MAX_CLIENTS) continue;
-                if (!clients[i].active) continue;
-                handle_client_message(&clients[i], clients.ptr,
-                                       &active_slot, i, &need_upload);
-            }
-        }
-
         /* Плавный скролл ListView: обновляем visual_index каждый кадр. */
         uint64_t now_ticks = SDL_GetTicks();
         float dt = last_ticks < now_ticks
@@ -893,6 +953,10 @@ extern(C) int main(int argc, char** argv) {
         }
     }
 
+    /* Останавливаем фоновый поток до закрытия сокетов и SDL_Quit:
+       после этого никто не вызовет SDL_PushEvent(). */
+    cb_poller_destroy(poller);
+
     for (int i = 0; i < MAX_CLIENTS; i++) {
         if (clients[i].active) {
             detach_scene(&clients[i]);
@@ -903,7 +967,7 @@ extern(C) int main(int argc, char** argv) {
     ui_low_free(&ui);
     munmap(cast(void*)font_info, ServerFontInfo.sizeof);
     close(font_fd);
-    close(ep);
+    close(lsock);
 
     SDL_GL_DestroyContext(glctx);
     SDL_DestroyWindow(win);
