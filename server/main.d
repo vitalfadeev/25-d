@@ -13,6 +13,7 @@ import server.client_protocol;
 import server.font_loader;
 import server.listview_controller;
 import server.frame;
+import server.scene_layout;
 
 private int setup_window(Server* s, const(char)* fnt_path,
                          SDL_Window** out_win, SDL_GLContext* out_ctx) {
@@ -172,6 +173,7 @@ extern(C) int main(int argc, char** argv) {
                 SDL_GetWindowSize(win, &s.win_pt_w, &s.win_pt_h);
                 s.font_info.screen_w = cast(uint32_t)s.win_w;
                 s.font_info.screen_h = cast(uint32_t)s.win_h;
+                server_invalidate_layouts(&s);
             }
             server_handle_sdl_event(&s, &ev, gui_event_type, &lv_animating);
             have_ev = SDL_PollEvent(&ev);

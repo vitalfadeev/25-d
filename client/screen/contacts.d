@@ -10,7 +10,6 @@ import client.runtime.scene_writer;
 import client.links.contact;
 import client.links.phone;
 import client.ui_kit.theme;
-import client.ui_kit.layout;
 import ui_widget.style;
 
 enum int WIDGET_ID_CONTACTS = 0;
@@ -180,47 +179,54 @@ private void on_disconnect(void* ctx) {
 
 /* ======================== Экран ======================== */
 
-private float listview_height(const(Client)* cli) {
-    float sh = cast(float)cli.font.screen_h;
-    float btn_y = sh - ADD_BTN_H - ADD_BTN_MARGIN;
-    float lv_h = btn_y - ADD_BTN_MARGIN - LV_Y;
-    if (lv_h < LV_ROW_H + 2.0f * LV_BORDER)
-        lv_h = LV_ROW_H + 2.0f * LV_BORDER;
-    return lv_h;
-}
-
 private void render_screen(void* ctx, Client* cli) {
     ContactsScreen* st = cast(ContactsScreen*)ctx;
     cli.scene.bg_color = COL_BG;
-    scene_begin(cli.scene);
+    scene_begin(cli);
 
-    float sw = cast(float)cli.font.screen_w;
-    float sh = cast(float)cli.font.screen_h;
-    float btn_y = sh - ADD_BTN_H - ADD_BTN_MARGIN;
-    float lv_h = listview_height(cli);
+    WidgetNode* root = scene_layout_begin(
+        cli, LAYOUT_COLUMN, LAYOUT_ALIGN_START, LAYOUT_ALIGN_STRETCH,
+        0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    scene_node_set_size(root, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
 
     const(char)* header = cast(const(char)*)"Номер телефона";
     if (st.selected_index >= 0 && st.selected_index < st.count &&
         st.contacts[st.selected_index].phone[0] != '\0') {
         header = st.contacts[st.selected_index].phone.ptr;
     }
-    float header_scale = (2.0f / 1.5f) * 1.25f;
-    float header_h = cli.font.line_height * header_scale;
-    ui_add_centered_text(cli, header, 0.0f, sw,
-                         (HEADER_H - header_h) * 0.5f,
-                         header_scale, COL_TEXT);
 
-    scene_add_listview(cli, WIDGET_ID_CONTACTS,
-                       0.0f, LV_Y, sw, lv_h,
-                       COL_ACCENT, COL_SURFACE,
-                       COL_TEXT, COL_ACCENT,
-                       st.selected_index,
-                       st.contact_ptrs.ptr, st.count);
+    WidgetNode* hdr = scene_layout_begin(
+        cli, LAYOUT_STACK, LAYOUT_ALIGN_CENTER, LAYOUT_ALIGN_CENTER,
+        12.0f, 12.0f, 12.0f, 12.0f, 0.0f);
+    scene_node_set_size(hdr, SIZE_FILL, 0.0f, SIZE_FIXED, HEADER_H);
+    WidgetNode* htext = scene_add_text_ex(
+        cli, WIDGET_ID_NONE, header,
+        (2.0f / 1.5f) * 1.25f, COL_TEXT, 1);
+    scene_node_set_size(htext, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
+    scene_layout_end(cli);
 
-    scene_add_button_glass(cli, WIDGET_ID_ADD_BTN,
-                           0.0f, btn_y, sw, ADD_BTN_H,
-                           COL_TEXT_ON_ACCENT, COL_BUTTON_BG,
-                           cast(const(char)*)"Добавить", 0.5f);
+    WidgetNode* lv = scene_add_listview(
+        cli, WIDGET_ID_CONTACTS, 0.0f, 0.0f, 0.0f, 0.0f,
+        COL_ACCENT, COL_SURFACE, COL_TEXT, COL_ACCENT,
+        st.selected_index, st.contact_ptrs.ptr, st.count);
+    scene_node_set_size(lv, SIZE_FILL, 0.0f, SIZE_WEIGHT, 0.0f);
+    scene_node_set_weight(lv, 1.0f);
+    scene_node_set_limits(lv, 0.0f,
+                          LV_ROW_H + 2.0f * LV_BORDER, 0.0f, 0.0f);
+
+    WidgetNode* bottom = scene_layout_begin(
+        cli, LAYOUT_ROW, LAYOUT_ALIGN_START, LAYOUT_ALIGN_STRETCH,
+        ADD_BTN_MARGIN, ADD_BTN_MARGIN,
+        ADD_BTN_MARGIN, ADD_BTN_MARGIN, 0.0f);
+    scene_node_set_size(bottom, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
+    WidgetNode* btn = scene_add_button_glass(
+        cli, WIDGET_ID_ADD_BTN, 0.0f, 0.0f, 0.0f, 0.0f,
+        COL_TEXT_ON_ACCENT, COL_BUTTON_BG,
+        cast(const(char)*)"Добавить", 0.5f);
+    scene_node_set_size(btn, SIZE_FILL, 0.0f, SIZE_FIXED, ADD_BTN_H);
+    scene_layout_end(cli);
+
+    scene_layout_end(cli);
 }
 
 private void on_event(void* ctx, Client* cli, const(GuiEvent)* ev) {

@@ -28,7 +28,10 @@ struct ClientSlot {
 
     int scene_shm_fd;
     size_t scene_shm_size;
-    Scene* scene;
+    Scene* scene;              /* mmap SHM клиента (источник) */
+    Scene* snapshot;           /* серверный валидный снимок для layout/рендера */
+    size_t snapshot_size;
+    int layout_dirty;
 
     int img_shm_fd;
     size_t img_shm_size;
@@ -65,7 +68,9 @@ void detach_scene(ClientSlot* s) {
     if (s.scene && cast(void*)s.scene != MAP_FAILED)
         munmap(cast(void*)s.scene, s.scene_shm_size);
     if (s.scene_shm_fd >= 0) close(s.scene_shm_fd);
+    if (s.snapshot) free(s.snapshot);
     s.scene = null; s.scene_shm_fd = -1; s.scene_shm_size = 0;
+    s.snapshot = null; s.snapshot_size = 0; s.layout_dirty = 0;
     memset(s.lv_anim.ptr, 0, ListviewAnimState.sizeof * MAX_LV_SCROLL);
 }
 

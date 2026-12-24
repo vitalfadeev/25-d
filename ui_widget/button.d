@@ -7,18 +7,32 @@ import ui_core.canvas;
 import ui_core.color;
 import ui_core.text;
 import ui_widget.style;
+import ui_layout.types;
 import ui_widget.types;
 
-bool button_widget_hit(const(Widget)* w, float mx, float my) {
+bool button_widget_hit(const(WidgetNode)* w, float mx, float my) {
     if (w.size < ButtonWidget.sizeof) return false;
+    return mx >= w.x && mx < w.x + w.w &&
+           my >= w.y && my < w.y + w.h;
+}
+
+LayoutSize button_widget_measure(LayoutCtx* ctx, const(WidgetNode)* w) {
+    if (w.size < ButtonWidget.sizeof) return layout_size(0.0f, 0.0f);
+    if (!ctx || !ctx.font || !ctx.scene) return layout_size(0.0f, 0.0f);
     const(ButtonWidget)* b = cast(const(ButtonWidget)*)w;
-    return mx >= b.x && mx < b.x + b.w &&
-           my >= b.y && my < b.y + b.h;
+    const(ubyte)* strings = cast(const(ubyte)*)ctx.scene + Scene.sizeof
+                          + ctx.scene.widget_capacity;
+    if (cast(size_t)b.text_offset + b.text_length > ctx.scene.string_used)
+        return layout_size(0.0f, 0.0f);
+    const(char)* text = cast(const(char)*)(strings + b.text_offset);
+    float tw = ui_measure_text(ctx.font, text, BTN_TEXT_SCALE);
+    float th = ctx.font.line_height * BTN_TEXT_SCALE;
+    return layout_size(tw + 2.0f * BTN_PAD_X, th + 2.0f * BTN_PAD_Y);
 }
 
 void button_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
                           const(ubyte)* strings, uint string_used,
-                          const(Widget)* w,
+                          const(WidgetNode)* w,
                           const(ListviewScroll)* scrolls, uint scroll_count) {
     cast(void)scrolls; cast(void)scroll_count;
     if (w.size < ButtonWidget.sizeof) return;
@@ -26,22 +40,22 @@ void button_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
     if (cast(size_t)b.text_offset + b.text_length > string_used) return;
 
     /* Радиус = h/2 => слева и справа полукруги */
-    float radius = b.h * 0.5f;
-    if (radius > b.w * 0.5f) radius = b.w * 0.5f;
+    float radius = w.h * 0.5f;
+    if (radius > w.w * 0.5f) radius = w.w * 0.5f;
 
     /* Тень */
-    pushRect(c, b.x + 0.0f, b.y + 4.0f,
-             b.w, b.h, 0x00000040u, radius);
+    pushRect(c, w.x + 0.0f, w.y + 4.0f,
+             w.w, w.h, 0x00000040u, radius);
 
     /* Внешняя обводка: на половину темнее фона */
     uint outer = darken_rgba(b.bg, 1, 2);
-    pushRect(c, b.x, b.y, b.w, b.h, outer, radius);
+    pushRect(c, w.x, w.y, w.w, w.h, outer, radius);
 
     /* Внутренняя белая обводка 2px */
-    float ix = b.x + 2.0f;
-    float iy = b.y + 2.0f;
-    float iw = b.w - 4.0f;
-    float ih = b.h - 4.0f;
+    float ix = w.x + 2.0f;
+    float iy = w.y + 2.0f;
+    float iw = w.w - 4.0f;
+    float ih = w.h - 4.0f;
     float ir1 = radius - 2.0f;
     if (ir1 < 0.0f) ir1 = 0.0f;
     pushRect(c, ix, iy, iw, ih, 0xFFFFFFFFu, ir1);
@@ -72,10 +86,11 @@ void button_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
     /* Текст по центру */
     const(char)* text = cast(const(char)*)(strings + b.text_offset);
     if (text[0]) {
+        float tw = ui_measure_text(fi, text, BTN_TEXT_SCALE);
         float th = fi.line_height * BTN_TEXT_SCALE;
         pushText(c, fi, text,
-                 b.x + (b.w - b.text_width) * 0.5f,
-                 b.y + (b.h - th) * 0.5f,
+                 w.x + (w.w - tw) * 0.5f,
+                 w.y + (w.h - th) * 0.5f,
                  BTN_TEXT_SCALE, b.fg);
     }
 }

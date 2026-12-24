@@ -4,8 +4,10 @@ sys/         — системный слой: ipc.d (фрейминг + IpReader
 gfx/         — GL-слой: renderer.d (GLES3 шейдеры, VBO, шрифт, картинки)
 ui_core/     — независимый от GL UI-слой: text.d, color.d, canvas.d (UiCanvas/вершины), scene.d (арена Scene)
 ui_widget/   — виджеты: types.d, style.d, rect.d, text.d, image.d, button.d, textline.d, listview.d, ops.d (WidgetOps)
+ui_layout/   — серверный движок layout: types.d, column.d, row.d, stack.d, grid.d, flex.d, absolute.d, ops.d (LayoutOps), engine.d
 server/      — GUI-сервер: main.d, frame.d (события/кадр), input.d, server.d, client_slots.d, client_protocol.d,
-               scene_query.d, listview_controller.d, font_loader.d, socket_poller.c/.h
+               scene_layout.d (снимок/валидация/layout на COMMIT), scene_query.d,
+               listview_controller.d, font_loader.d, socket_poller.c/.h
 service/     — микросервисы: runtime/service_runtime.d (общий ServiceConn/poll-цикл),
                contact/{store.d,service.d} -> service/contact_service,
                phone/{state.d,service.d} -> service/phone_service

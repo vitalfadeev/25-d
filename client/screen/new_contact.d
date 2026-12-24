@@ -9,7 +9,6 @@ import client.runtime.session;
 import client.runtime.scene_writer;
 import client.links.contact;
 import client.ui_kit.theme;
-import client.ui_kit.layout;
 import ui_core.text;
 
 enum int WIDGET_ID_NAME  = 1;
@@ -97,54 +96,46 @@ private void submit_contact(NewContactScreen* st) {
 private void render_screen(void* ctx, Client* cli) {
     NewContactScreen* st = cast(NewContactScreen*)ctx;
     cli.scene.bg_color = COL_BG;
-    scene_begin(cli.scene);
+    scene_begin(cli);
 
-    float sw = cast(float)cli.font.screen_w;
-    float margin = 24.0f;
-    float field_w = sw - 2.0f * margin;
-    if (field_w < 80.0f) field_w = sw > 80.0f ? sw - 80.0f : 0.0f;
-    float field_h = 56.0f;
+    WidgetNode* root = scene_layout_begin(
+        cli, LAYOUT_COLUMN, LAYOUT_ALIGN_START, LAYOUT_ALIGN_STRETCH,
+        24.0f, 40.0f, 24.0f, 24.0f, 8.0f);
+    scene_node_set_size(root, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
 
-    float title_scale = 1.2f;
-    const(char)* title = cast(const(char)*)"Новый контакт";
-    float title_h = cli.font.line_height * title_scale;
-    float y = 40.0f;
-    ui_add_centered_text(cli, title, 0.0f, sw, y, title_scale, COL_TEXT);
-    y += title_h + 36.0f;
+    WidgetNode* title = scene_add_text_ex(
+        cli, WIDGET_ID_NONE, cast(const(char)*)"Новый контакт",
+        1.2f, COL_TEXT, 1);
+    scene_node_set_size(title, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
 
-    float label_scale = 0.85f;
-    float label_h = cli.font.line_height * label_scale;
+    scene_add_text_ex(cli, WIDGET_ID_NONE, cast(const(char)*)"Имя",
+                      0.85f, COL_TEXT_MUTED, 0);
+    WidgetNode* fld_name = scene_add_textline(
+        cli, WIDGET_ID_NAME, 0.0f, 0.0f, 0.0f, 0.0f,
+        COL_TEXT_SOFT, COL_FIELD_BG, COL_BORDER, COL_FOCUS,
+        st.focus == 0, st.name.ptr);
+    scene_node_set_size(fld_name, SIZE_FILL, 0.0f, SIZE_FIXED, 56.0f);
 
-    scene_add_text(cli, WIDGET_ID_NONE, cast(const(char)*)"Имя",
-                   margin, y, label_scale, COL_TEXT_MUTED);
-    y += label_h + 8.0f;
-    scene_add_textline(cli, WIDGET_ID_NAME,
-                       margin, y, field_w, field_h,
-                       COL_TEXT_SOFT, COL_FIELD_BG,
-                       COL_BORDER, COL_FOCUS,
-                       st.focus == 0, st.name.ptr);
-    y += field_h + 28.0f;
+    scene_add_text_ex(cli, WIDGET_ID_NONE, cast(const(char)*)"Телефон",
+                      0.85f, COL_TEXT_MUTED, 0);
+    WidgetNode* fld_phone = scene_add_textline(
+        cli, WIDGET_ID_PHONE, 0.0f, 0.0f, 0.0f, 0.0f,
+        COL_TEXT_SOFT, COL_FIELD_BG, COL_BORDER, COL_FOCUS,
+        st.focus == 1, st.phone.ptr);
+    scene_node_set_size(fld_phone, SIZE_FILL, 0.0f, SIZE_FIXED, 56.0f);
 
-    scene_add_text(cli, WIDGET_ID_NONE, cast(const(char)*)"Телефон",
-                   margin, y, label_scale, COL_TEXT_MUTED);
-    y += label_h + 8.0f;
-    scene_add_textline(cli, WIDGET_ID_PHONE,
-                       margin, y, field_w, field_h,
-                       COL_TEXT_SOFT, COL_FIELD_BG,
-                       COL_BORDER, COL_FOCUS,
-                       st.focus == 1, st.phone.ptr);
-    y += field_h + 36.0f;
-
-    scene_add_button(cli, WIDGET_ID_ADD,
-                     margin, y, field_w, field_h,
-                     COL_TEXT_ON_ACCENT, COL_SUCCESS_BG,
-                     cast(const(char)*)"Сохранить");
-    y += field_h + 16.0f;
+    WidgetNode* btn = scene_add_button(
+        cli, WIDGET_ID_ADD, 0.0f, 0.0f, 0.0f, 0.0f,
+        COL_TEXT_ON_ACCENT, COL_SUCCESS_BG,
+        cast(const(char)*)"Сохранить");
+    scene_node_set_size(btn, SIZE_FILL, 0.0f, SIZE_FIXED, 56.0f);
 
     if (st.status[0]) {
-        scene_add_text(cli, WIDGET_ID_NONE, st.status.ptr,
-                       margin, y, 0.85f, st.status_color);
+        scene_add_text_ex(cli, WIDGET_ID_NONE, st.status.ptr,
+                          0.85f, st.status_color, 0);
     }
+
+    scene_layout_end(cli);
 }
 
 /* ======================== События ======================== */

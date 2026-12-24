@@ -16,7 +16,9 @@ enum {
     GUI_MSG_MOUSE_CLICK     = 6,  /* server -> client, GuiMouseClick */
     GUI_MSG_LISTVIEW_CHANGED = 7, /* server -> client, GuiListviewChanged */
     GUI_MSG_LIST_ITEM_ACTIVATED = 8, /* server -> client, GuiListItemActivated */
-    GUI_MSG_KEY_EVENT       = 9   /* server -> client, GuiKeyEvent */
+    GUI_MSG_KEY_EVENT       = 9,  /* server -> client, GuiKeyEvent */
+    GUI_MSG_HELLO           = 10, /* server -> client, GuiHello (без fd) */
+    GUI_MSG_REQUEST_FONT_INFO = 11 /* client -> server, запрос метрик + fd */
 };
 
 /* Специальные клавиши в GuiKeyEvent.key (0 — обычный текстовый ввод). */
@@ -26,6 +28,13 @@ enum {
 
 /* Универсальный «нет id / не интерактивный виджет». */
 #define WIDGET_ID_NONE (-1)
+
+typedef struct {
+    uint32_t cid;
+    uint32_t proto_ver;
+    uint32_t screen_w;
+    uint32_t screen_h;
+} GuiHello;
 
 typedef struct {
     uint32_t cid;

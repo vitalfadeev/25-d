@@ -33,11 +33,15 @@ CORE_SRCS := ui_core/text.d ui_core/color.d ui_core/canvas.d ui_core/scene.d
 WIDGET_SRCS := ui_widget/style.d ui_widget/types.d ui_widget/rect.d \
                ui_widget/text.d ui_widget/image.d ui_widget/button.d \
                ui_widget/textline.d ui_widget/listview.d ui_widget/ops.d
+LAYOUT_SRCS := ui_layout/types.d ui_layout/column.d ui_layout/row.d \
+               ui_layout/stack.d ui_layout/grid.d ui_layout/flex.d \
+               ui_layout/absolute.d ui_layout/ops.d ui_layout/engine.d
 SERVER_SRCS := server/font_loader.d server/client_slots.d server/client_protocol.d \
-               server/scene_query.d server/listview_controller.d server/input.d \
+               server/scene_layout.d server/scene_query.d \
+               server/listview_controller.d server/input.d \
                server/server.d server/frame.d server/main.d
-GUI_SERVER_SRCS := $(SERVER_SRCS) $(WIDGET_SRCS) $(CORE_SRCS) gfx/renderer.d \
-                   $(SYS_SRCS) cimports.c
+GUI_SERVER_SRCS := $(SERVER_SRCS) $(LAYOUT_SRCS) $(WIDGET_SRCS) $(CORE_SRCS) \
+                   gfx/renderer.d $(SYS_SRCS) cimports.c
 GUI_SERVER_HEADERS := $(wildcard protocol/*.h) server/socket_poller.h cimports.c
 SOCKET_POLLER_OBJ := server/socket_poller.o
 

@@ -107,6 +107,19 @@ int client_run(Client* cli, Screen* screen) {
             int nr = reader.next(h, payload);
             if (nr < 0) { cli.running = 0; rc = -1; break; }
             if (nr == 0) break;
+            if (h.type == GUI_MSG_FONT_INFO) {
+                int fd = reader.take_fd();
+                GuiFontInfo info;
+                int ok = 0;
+                if (h.length >= GuiFontInfo.sizeof) {
+                    memcpy(&info, payload, GuiFontInfo.sizeof);
+                    ok = 1;
+                }
+                reader.consume(h.length);
+                if (ok) client_apply_font_info(cli, &info, fd);
+                else if (fd >= 0) close(fd);
+                continue;
+            }
             GuiEvent ev;
             bool ok = decode_gui_event(&h, payload, ev);
             reader.consume(h.length);

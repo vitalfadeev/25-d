@@ -9,7 +9,6 @@ import client.runtime.session;
 import client.runtime.scene_writer;
 import client.links.phone;
 import client.ui_kit.theme;
-import client.ui_kit.layout;
 
 enum int WIDGET_ID_ENDCALL = 1;
 
@@ -23,49 +22,56 @@ struct CallScreen {
 private void render_screen(void* ctx, Client* cli) {
     CallScreen* st = cast(CallScreen*)ctx;
     cli.scene.bg_color = COL_BG;
-    scene_begin(cli.scene);
+    scene_begin(cli);
 
-    float sw = cast(float)cli.font.screen_w;
-    float sh = cast(float)cli.font.screen_h;
+    WidgetNode* root = scene_layout_begin(
+        cli, LAYOUT_STACK, LAYOUT_ALIGN_CENTER, LAYOUT_ALIGN_CENTER,
+        20.0f, 20.0f, 20.0f, 20.0f, 0.0f);
+    scene_node_set_size(root, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
 
-    float card_w = sw * 0.65f;
-    if (card_w < 360.0f) card_w = sw - 40.0f;
-    if (card_w > 640.0f) card_w = 640.0f;
+    WidgetNode* card = scene_layout_begin(
+        cli, LAYOUT_STACK, LAYOUT_ALIGN_CENTER, LAYOUT_ALIGN_CENTER,
+        0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    scene_node_set_size(card, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
+    scene_node_set_limits(card, 0.0f, 0.0f, 640.0f, 460.0f);
 
-    float card_h = sh * 0.65f;
-    if (card_h < 320.0f) card_h = sh - 40.0f;
-    if (card_h > 460.0f) card_h = 460.0f;
+    WidgetNode* cbg = scene_add_rect(
+        cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
+        COL_CARD, COL_CARD_BORDER,
+        2.0f, 16.0f, 16.0f, 0.0f, 8.0f, 0.45f);
+    scene_node_set_size(cbg, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
 
-    float card_x = (sw - card_w) * 0.5f;
-    float card_y = (sh - card_h) * 0.5f;
+    WidgetNode* col = scene_layout_begin(
+        cli, LAYOUT_COLUMN, LAYOUT_ALIGN_SPACE_BETWEEN, LAYOUT_ALIGN_CENTER,
+        24.0f, 24.0f, 24.0f, 24.0f, 16.0f);
+    scene_node_set_size(col, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
 
-    scene_add_rect(cli, WIDGET_ID_NONE,
-                   card_x, card_y, card_w, card_h,
-                   COL_CARD, COL_CARD_BORDER,
-                   2.0f, 16.0f, 16.0f, 0.0f, 8.0f, 0.45f);
+    WidgetNode* info = scene_layout_begin(
+        cli, LAYOUT_COLUMN, LAYOUT_ALIGN_START, LAYOUT_ALIGN_CENTER,
+        0.0f, 0.0f, 0.0f, 0.0f, 8.0f);
+    scene_node_set_size(info, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
 
-    ui_add_centered_text(cli, cast(const(char)*)"Идёт вызов...",
-                         card_x, card_w, card_y + card_h * 0.14f,
-                         0.85f, COL_SUCCESS);
+    WidgetNode* t1 = scene_add_text_ex(
+        cli, WIDGET_ID_NONE, cast(const(char)*)"Идёт вызов...",
+        0.85f, COL_SUCCESS, 1);
+    scene_node_set_size(t1, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
+    WidgetNode* t2 = scene_add_text_ex(
+        cli, WIDGET_ID_NONE, st.contact_name, 1.35f, COL_TEXT, 1);
+    scene_node_set_size(t2, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
+    WidgetNode* t3 = scene_add_text_ex(
+        cli, WIDGET_ID_NONE, st.contact_phone, 1.05f, COL_TEXT_MUTED, 1);
+    scene_node_set_size(t3, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
+    scene_layout_end(cli);
 
-    ui_add_centered_text(cli, st.contact_name,
-                         card_x, card_w, card_y + card_h * 0.34f,
-                         1.35f, COL_TEXT);
+    WidgetNode* btn = scene_add_button(
+        cli, WIDGET_ID_ENDCALL, 0.0f, 0.0f, 0.0f, 0.0f,
+        COL_TEXT, COL_DANGER_BG, cast(const(char)*)"Завершить");
+    scene_node_set_size(btn, SIZE_FILL, 0.0f, SIZE_FIXED, 56.0f);
+    scene_node_set_limits(btn, 0.0f, 0.0f, 320.0f, 0.0f);
 
-    ui_add_centered_text(cli, st.contact_phone,
-                         card_x, card_w, card_y + card_h * 0.50f,
-                         1.05f, COL_TEXT_MUTED);
-
-    float btn_w = card_w * 0.65f;
-    if (btn_w > 320.0f) btn_w = 320.0f;
-    float btn_h = 56.0f;
-    float btn_x = card_x + (card_w - btn_w) * 0.5f;
-    float btn_y = card_y + card_h - btn_h - card_h * 0.12f;
-
-    scene_add_button(cli, WIDGET_ID_ENDCALL,
-                     btn_x, btn_y, btn_w, btn_h,
-                     COL_TEXT, COL_DANGER_BG,
-                     cast(const(char)*)"Завершить");
+    scene_layout_end(cli);
+    scene_layout_end(cli);
+    scene_layout_end(cli);
 }
 
 private void end_call(CallScreen* st) {

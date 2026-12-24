@@ -11,6 +11,7 @@ import server.client_slots;
 import server.client_protocol;
 import server.listview_controller;
 import server.scene_query;
+import server.scene_layout;
 
 private ClientSlot* active_slot(Server* s) {
     if (s.active_slot < 0 || s.active_slot >= MAX_CLIENTS) return null;
@@ -31,7 +32,7 @@ private void handle_listview_click(Server* s, ClientSlot* slot,
     uint64_t now = cb_now_ms();
     int is_double = 0;
     if (slot.last_lv_click_valid &&
-        slot.last_lv_widget_id == lv.widget.widget_id) {
+        slot.last_lv_widget_id == lv.node.widget_id) {
         uint64_t dt = now >= slot.last_lv_click_ms
                     ? now - slot.last_lv_click_ms : 0;
         float dx = fx - slot.last_lv_x;
@@ -46,13 +47,13 @@ private void handle_listview_click(Server* s, ClientSlot* slot,
     if (is_double) {
         int32_t index = slot.last_lv_index;
         slot.last_lv_click_valid = 0;
-        send_list_item_activated(slot, lv.widget.widget_id, index);
+        send_list_item_activated(slot, lv.node.widget_id, index);
         return;
     }
 
     slot.last_lv_click_valid = 1;
     slot.last_lv_click_ms = now;
-    slot.last_lv_widget_id = lv.widget.widget_id;
+    slot.last_lv_widget_id = lv.node.widget_id;
     slot.last_lv_index = row;
     slot.last_lv_x = fx;
     slot.last_lv_y = fy;
@@ -61,34 +62,37 @@ private void handle_listview_click(Server* s, ClientSlot* slot,
         lv.selected_index = row;
         s.need_upload = 1;
         s.redraw = 1;
-        send_listview_changed(slot, lv.widget.widget_id, row);
+        send_listview_changed(slot, lv.node.widget_id, row);
     }
 }
 
 void server_input_mouse(Server* s, int down, float fx, float fy,
                         uint32_t button) {
     ClientSlot* slot = active_slot(s);
-    if (!slot || !slot.scene) return;
+    if (!slot || !slot.snapshot) return;
+    server_ensure_layout(s, slot);
+    if (!slot.snapshot) return;
 
     if (down) {
-        int wi_off = scene_hit_test(slot.scene, fx, fy);
+        int wi_off = scene_hit_test(slot.snapshot, fx, fy);
         if (wi_off >= 0)
             slot.press_widget_id =
-                scene_widget_at(slot.scene, cast(uint32_t)wi_off).widget_id;
+                scene_widget_at(slot.snapshot, cast(uint32_t)wi_off).widget_id;
         else
             slot.press_widget_id = WIDGET_ID_NONE;
-        slot.press_scene_id = slot.scene.scene_id;
+        slot.press_scene_id = slot.snapshot.scene_id;
         slot.press_button = cast(ubyte)button;
         return;
     }
 
-    uint32_t cur_sid = slot.scene.scene_id;
+    uint32_t cur_sid = slot.snapshot.scene_id;
     int handled_listview = 0;
     if (slot.press_widget_id != WIDGET_ID_NONE &&
         cur_sid == slot.press_scene_id) {
-        int wi_off = scene_hit_test(slot.scene, fx, fy);
+        int wi_off = scene_hit_test(slot.snapshot, fx, fy);
         if (wi_off >= 0) {
-            Widget* hit = scene_widget_at(slot.scene, cast(uint32_t)wi_off);
+            WidgetNode* hit = scene_widget_at(slot.snapshot,
+                                              cast(uint32_t)wi_off);
             int32_t cur_wid = hit.widget_id;
             if (cur_wid == slot.press_widget_id &&
                 button == slot.press_button) {
@@ -112,7 +116,9 @@ void server_input_mouse(Server* s, int down, float fx, float fy,
 
 void server_input_key(Server* s, int key) {
     ClientSlot* slot = active_slot(s);
-    int has_tl = slot ? scene_has_textline(slot.scene) : 0;
+    if (slot && slot.snapshot) server_ensure_layout(s, slot);
+    int has_tl = (slot && slot.snapshot)
+               ? scene_has_textline(slot.snapshot) : 0;
 
     if (key == SDLK_ESCAPE) {
         s.running = 0;
@@ -133,7 +139,7 @@ void server_input_key(Server* s, int key) {
         }
     } else if (key == SDLK_UP || key == SDLK_DOWN ||
                key == SDLK_HOME || key == SDLK_END) {
-        if (slot) {
+        if (slot && slot.snapshot) {
             int nav = 0, delta = 0;
             if (key == SDLK_UP) delta = -1;
             else if (key == SDLK_DOWN) delta = 1;
@@ -141,7 +147,7 @@ void server_input_key(Server* s, int key) {
             else nav = 2;
             int32_t wid = WIDGET_ID_NONE;
             int32_t new_idx = -1;
-            if (server_change_listview_selection(slot.scene, nav, delta,
+            if (server_change_listview_selection(slot.snapshot, nav, delta,
                                                  &wid, &new_idx)) {
                 s.need_upload = 1;
                 if (wid != WIDGET_ID_NONE)
@@ -155,7 +161,8 @@ void server_input_key(Server* s, int key) {
 
 void server_input_text(Server* s, const(char)* text) {
     ClientSlot* slot = active_slot(s);
-    if (!slot || !text || !scene_has_textline(slot.scene)) return;
+    if (!slot || !slot.snapshot || !text) return;
+    if (!scene_has_textline(slot.snapshot)) return;
     const(char)* p = text;
     while (*p) {
         uint cp = utf8_next(&p);

@@ -7,6 +7,7 @@ import ui_core.canvas;
 import ui_core.color;
 import ui_core.text;
 import ui_widget.style;
+import ui_layout.types;
 import ui_widget.types;
 
 /* Геометрия ListView: выбранная строка всегда находится ровно по центру. */
@@ -19,7 +20,7 @@ int32_t listview_center_index(const(ListviewWidget)* lv) {
 }
 
 float listview_center_row_top(const(ListviewWidget)* lv) {
-    return lv.y + (lv.h - LV_ROW_H) * 0.5f;
+    return lv.node.y + (lv.node.h - LV_ROW_H) * 0.5f;
 }
 
 float listview_row_top(const(ListviewWidget)* lv, int32_t index) {
@@ -34,16 +35,40 @@ int32_t listview_row_at_y(const(ListviewWidget)* lv, float y) {
     return listview_center_index(lv) + delta;
 }
 
-bool listview_widget_hit(const(Widget)* w, float mx, float my) {
+LayoutSize listview_widget_measure(LayoutCtx* ctx, const(WidgetNode)* w) {
+    if (w.size < ListviewWidget.sizeof) return layout_size(0.0f, 0.0f);
+    const(ListviewWidget)* lv = cast(const(ListviewWidget)*)w;
+    int items = lv.item_count > 0 ? lv.item_count : 0;
+    float h = cast(float)items * LV_ROW_H + 2.0f * LV_BORDER;
+    float max_w = 0.0f;
+    if (ctx && ctx.font && ctx.scene) {
+        const(ubyte)* strings = cast(const(ubyte)*)ctx.scene + Scene.sizeof
+                              + ctx.scene.widget_capacity;
+        if (cast(size_t)lv.text_offset + lv.text_length <= ctx.scene.string_used) {
+            const(char)* p = cast(const(char)*)(strings + lv.text_offset);
+            const(char)* end = p + lv.text_length;
+            for (int i = 0; i < items && p < end; i++) {
+                float tw = ui_measure_text(ctx.font, p, LV_TEXT_SCALE);
+                if (tw > max_w) max_w = tw;
+                while (p < end && *p) p++;
+                if (p < end) p++;
+            }
+        }
+    }
+    if (items <= 0) h = LV_ROW_H + 2.0f * LV_BORDER;
+    return layout_size(max_w + 2.0f * LV_TEXT_PAD + 2.0f * LV_BORDER, h);
+}
+
+bool listview_widget_hit(const(WidgetNode)* w, float mx, float my) {
     if (w.size < ListviewWidget.sizeof) return false;
     const(ListviewWidget)* lv = cast(const(ListviewWidget)*)w;
-    return mx >= lv.x && mx < lv.x + lv.w &&
-           my >= lv.y && my < lv.y + lv.h;
+    return mx >= lv.node.x && mx < lv.node.x + lv.node.w &&
+           my >= lv.node.y && my < lv.node.y + lv.node.h;
 }
 
 void listview_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
                             const(ubyte)* strings, uint string_used,
-                            const(Widget)* w,
+                            const(WidgetNode)* w,
                             const(ListviewScroll)* scrolls, uint scroll_count) {
     if (w.size < ListviewWidget.sizeof) return;
     ListviewWidget lv = *cast(const(ListviewWidget)*)w;
@@ -60,7 +85,7 @@ void listview_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
     float visual = cast(float)listview_center_index(&lv);
     if (scrolls) {
         for (uint s = 0; s < scroll_count; s++) {
-            if (scrolls[s].widget_id == lv.widget.widget_id) {
+            if (scrolls[s].widget_id == lv.node.widget_id) {
                 visual = scrolls[s].visual_index;
                 break;
             }
@@ -77,12 +102,12 @@ private void listview_expand_visual(UiCanvas* c, const(ServerFontInfo)* fi,
                                     const(ubyte)* strings,
                                     const(ListviewWidget)* lv,
                                     float visual_index) {
-    pushRect(c, lv.x, lv.y, lv.w, lv.h, lv.bg, LV_CORNER);
+    pushRect(c, lv.node.x, lv.node.y, lv.node.w, lv.node.h, lv.bg, LV_CORNER);
 
-    float ix = lv.x + LV_BORDER;
-    float iy = lv.y + LV_BORDER;
-    float iw = lv.w - 2.0f * LV_BORDER;
-    float ih = lv.h - 2.0f * LV_BORDER;
+    float ix = lv.node.x + LV_BORDER;
+    float iy = lv.node.y + LV_BORDER;
+    float iw = lv.node.w - 2.0f * LV_BORDER;
+    float ih = lv.node.h - 2.0f * LV_BORDER;
     if (iw <= 0 || ih <= 0) return;
 
     if (lv.item_count <= 0) visual_index = 0.0f;
@@ -95,7 +120,7 @@ private void listview_expand_visual(UiCanvas* c, const(ServerFontInfo)* fi,
     float listview_top = iy;
     float listview_bottom = iy + ih;
     float center_top = listview_center_row_top(lv);
-    float center_y = lv.y + lv.h * 0.5f;
+    float center_y = lv.node.y + lv.node.h * 0.5f;
     const(char)* text_start = cast(const(char)*)(strings + lv.text_offset);
 
     ui_set_clip(c, ix, iy, iw, ih);
@@ -166,10 +191,10 @@ private void listview_expand_visual(UiCanvas* c, const(ServerFontInfo)* fi,
             float row_center = ry + LV_ROW_H * 0.5f;
             float t;
             if (row_center < center_y) {
-                float span = center_y - lv.y;
+                float span = center_y - lv.node.y;
                 t = span > 0.0f ? (center_y - row_center) / span : 1.0f;
             } else {
-                float span = (lv.y + lv.h) - center_y;
+                float span = (lv.node.y + lv.node.h) - center_y;
                 t = span > 0.0f ? (row_center - center_y) / span : 1.0f;
             }
             row_fg = mix_rgb(row_fg, lv.bg, t);

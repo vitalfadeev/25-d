@@ -7,6 +7,17 @@ import cimports;
 import sys.ipc;
 import ui_core.scene;
 import server.client_slots;
+import server.scene_layout;
+
+int send_hello(int sock_fd, uint32_t cid, uint32_t screen_w,
+               uint32_t screen_h) {
+    GuiHello msg;
+    msg.cid = cid;
+    msg.proto_ver = PROTOCOL_VERSION;
+    msg.screen_w = screen_w;
+    msg.screen_h = screen_h;
+    return ipc_send_frame(sock_fd, GUI_MSG_HELLO, &msg, GuiHello.sizeof, -1);
+}
 
 int send_font_info(int sock_fd, int font_fd, uint32_t cid) {
     GuiFontInfo info;
@@ -120,7 +131,8 @@ private int attach_image(ClientSlot* slot, int nfd) {
 /* Разбирает все полные кадры из буфера клиента.
  * Возвращает 1, если соединение живёт, 0 — клиент отключился/ошибка. */
 int process_client_frames(ClientSlot* slot, int slot_index,
-                          int* active_slot, int* need_upload) {
+                          int* active_slot, int* need_upload,
+                          int font_fd) {
     int added = slot.reader.read_available(slot.sock_fd);
     if (added < 0) return 0;
 
@@ -140,11 +152,19 @@ int process_client_frames(ClientSlot* slot, int slot_index,
                 }
                 break;
             case GUI_MSG_ATTACH_IMAGE:
-                if (attach_image(slot, nfd) == 0)
+                if (attach_image(slot, nfd) == 0) {
                     nfd = -1;
+                    slot.layout_dirty = 1;
+                    if (slot_index == *active_slot) *need_upload = 1;
+                }
                 break;
             case GUI_MSG_COMMIT:
+                server_snapshot_commit(slot);
                 if (slot_index == *active_slot) *need_upload = 1;
+                break;
+            case GUI_MSG_REQUEST_FONT_INFO:
+                if (font_fd >= 0)
+                    send_font_info(slot.sock_fd, font_fd, slot.id);
                 break;
             case GUI_MSG_FOCUS:
                 *active_slot = slot_index;

@@ -13,6 +13,7 @@ import server.client_protocol;
 import server.listview_controller;
 import server.scene_query;
 import server.input;
+import server.scene_layout;
 
 private ubyte* image_pixels(ClientImageBuffer* ib) {
     return cast(ubyte*)ib + ClientImageBuffer.sizeof;
@@ -45,8 +46,10 @@ void server_accept_clients(Server* s) {
         s.clients[sl].id = s.next_id++;
         s.clients[sl].generation = gen;
 
-        if (send_font_info(cfd, s.font_fd, s.clients[sl].id) < 0) {
-            perror("send font info");
+        if (send_hello(cfd, s.clients[sl].id,
+                       cast(uint32_t)s.win_w,
+                       cast(uint32_t)s.win_h) < 0) {
+            perror("send hello");
             close(cfd);
             s.clients[sl].active = 0;
             s.clients[sl].sock_fd = -1;
@@ -74,7 +77,7 @@ int server_process_socket(Server* s, int slot_index, uint32_t generation) {
     s.redraw = 1;
 
     if (process_client_frames(slot, slot_index, &s.active_slot,
-                              &s.need_upload) > 0)
+                              &s.need_upload, s.font_fd) > 0)
         return 1;
 
     fprintf(stderr, "[GuiServer] client #%u disconnected\n", slot.id);
@@ -187,7 +190,9 @@ void server_render(Server* s, const(ListviewScroll)* scrolls,
         return;
     }
 
-    uint32_t bg = slot.scene ? slot.scene.bg_color : 0x181C24FFu;
+    server_ensure_layout(s, slot);
+    Scene* snap = slot.snapshot;
+    uint32_t bg = snap ? snap.bg_color : 0x181C24FFu;
     glClearColor(cast(float)((bg >> 24) & 0xFF) / 255.0f,
                  cast(float)((bg >> 16) & 0xFF) / 255.0f,
                  cast(float)((bg >> 8) & 0xFF) / 255.0f, 1.0f);
@@ -197,11 +202,11 @@ void server_render(Server* s, const(ListviewScroll)* scrolls,
 
     if (s.need_upload) {
         canvas_reset(&s.canvas);
-        if (slot.scene) {
-            size_t need_min = calc_scene_size(slot.scene.widget_capacity,
-                                               slot.scene.string_capacity);
-            if (slot.scene_shm_size >= need_min)
-                scene_expand_widgets(&s.canvas, s.font_info, slot.scene,
+        if (snap) {
+            size_t need_min = calc_scene_size(snap.widget_capacity,
+                                               snap.string_capacity);
+            if (slot.snapshot_size >= need_min)
+                scene_expand_widgets(&s.canvas, s.font_info, snap,
                                      scrolls, scroll_count);
         }
         gfx_upload(&s.gfx, &s.canvas);

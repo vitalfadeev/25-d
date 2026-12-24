@@ -9,7 +9,11 @@ struct Client {
     int scene_shm_fd;
     size_t scene_shm_size;
     Scene* scene;
-    ServerFontInfo* font;
+    ServerFontInfo* font;      /* null по умолчанию; только по явному запросу */
+
+    uint32_t cid;
+    uint32_t screen_w, screen_h;
+    int32_t scene_parent;      /* текущий открытый layout-контейнер (смещение) */
 
     int img_shm_fd;
     size_t img_shm_size;

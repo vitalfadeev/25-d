@@ -6,18 +6,36 @@ import cimports;
 import ui_core.canvas;
 import ui_core.text;
 import ui_widget.style;
+import ui_layout.types;
 import ui_widget.types;
 
-bool textline_widget_hit(const(Widget)* w, float mx, float my) {
+bool textline_widget_hit(const(WidgetNode)* w, float mx, float my) {
     if (w.size < TextlineWidget.sizeof) return false;
+    return mx >= w.x && mx < w.x + w.w &&
+           my >= w.y && my < w.y + w.h;
+}
+
+LayoutSize textline_widget_measure(LayoutCtx* ctx, const(WidgetNode)* w) {
+    if (w.size < TextlineWidget.sizeof) return layout_size(0.0f, 0.0f);
+    if (!ctx || !ctx.font) return layout_size(0.0f, 0.0f);
     const(TextlineWidget)* t = cast(const(TextlineWidget)*)w;
-    return mx >= t.x && mx < t.x + t.w &&
-           my >= t.y && my < t.y + t.h;
+    float line_h = ctx.font.line_height * TL_TEXT_SCALE;
+    float tw = 0.0f;
+    if (ctx.scene) {
+        const(ubyte)* strings = cast(const(ubyte)*)ctx.scene + Scene.sizeof
+                              + ctx.scene.widget_capacity;
+        if (cast(size_t)t.text_offset + t.text_length <= ctx.scene.string_used) {
+            const(char)* text = cast(const(char)*)(strings + t.text_offset);
+            tw = ui_measure_text(ctx.font, text, TL_TEXT_SCALE);
+        }
+    }
+    return layout_size(tw + 2.0f * TL_TEXT_PAD + 4.0f,
+                       line_h + 2.0f * TL_PAD_Y);
 }
 
 void textline_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
                             const(ubyte)* strings, uint string_used,
-                            const(Widget)* w,
+                            const(WidgetNode)* w,
                             const(ListviewScroll)* scrolls, uint scroll_count) {
     cast(void)scrolls; cast(void)scroll_count;
     if (w.size < TextlineWidget.sizeof) return;
@@ -25,19 +43,19 @@ void textline_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
     if (cast(size_t)t.text_offset + t.text_length > string_used) return;
 
     uint border_col = t.focused ? t.border_focus : t.border_fg;
-    pushRect(c, t.x - TL_BORDER, t.y - TL_BORDER,
-             t.w + 2.0f * TL_BORDER, t.h + 2.0f * TL_BORDER,
+    pushRect(c, w.x - TL_BORDER, w.y - TL_BORDER,
+             w.w + 2.0f * TL_BORDER, w.h + 2.0f * TL_BORDER,
              border_col, TL_CORNER);
-    pushRect(c, t.x, t.y, t.w, t.h, t.bg, TL_CORNER);
+    pushRect(c, w.x, w.y, w.w, w.h, t.bg, TL_CORNER);
 
     const(char)* text = cast(const(char)*)"";
     if (t.text_length > 0)
         text = cast(const(char)*)(strings + t.text_offset);
 
-    float tx = t.x + TL_TEXT_PAD;
+    float tx = w.x + TL_TEXT_PAD;
     float line_h = fi.line_height * TL_TEXT_SCALE;
-    float ty = t.y + (t.h - line_h) * 0.5f;
-    float max_w = t.w - 2.0f * TL_TEXT_PAD;
+    float ty = w.y + (w.h - line_h) * 0.5f;
+    float max_w = w.w - 2.0f * TL_TEXT_PAD;
     if (max_w < 0.0f) max_w = 0.0f;
 
     char[512] buf;
@@ -47,7 +65,7 @@ void textline_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
 
     if (t.focused) {
         float caret_x = tx + ui_measure_text(fi, buf.ptr, TL_TEXT_SCALE) + 2.0f;
-        float limit_x = t.x + t.w - TL_TEXT_PAD;
+        float limit_x = w.x + w.w - TL_TEXT_PAD;
         if (caret_x > limit_x) caret_x = limit_x;
         pushRect(c, caret_x, ty, 2.0f, line_h, t.fg, 0.0f);
     }
