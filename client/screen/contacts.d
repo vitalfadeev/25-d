@@ -216,8 +216,8 @@ private void render_screen(void* ctx, Client* cli) {
 
     WidgetNode* bottom = scene_layout_begin(
         cli, LAYOUT_ROW, LAYOUT_ALIGN_START, LAYOUT_ALIGN_STRETCH,
-        ADD_BTN_MARGIN, ADD_BTN_MARGIN,
-        ADD_BTN_MARGIN, ADD_BTN_MARGIN, 0.0f);
+        0.0f, ADD_BTN_MARGIN,
+        0.0f, ADD_BTN_MARGIN, 0.0f);
     scene_node_set_size(bottom, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
     WidgetNode* btn = scene_add_button_glass(
         cli, WIDGET_ID_ADD_BTN, 0.0f, 0.0f, 0.0f, 0.0f,
