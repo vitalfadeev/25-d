@@ -24,50 +24,64 @@ private void render_screen(void* ctx, Client* cli) {
     cli.scene.bg_color = COL_BG;
     scene_begin(cli);
 
+    /* Корень: карточка по центру экрана с боковыми полями как на макете. */
     WidgetNode* root = scene_layout_begin(
         cli, LAYOUT_STACK, LAYOUT_ALIGN_CENTER, LAYOUT_ALIGN_CENTER,
         20.0f, 20.0f, 20.0f, 20.0f, 0.0f);
     scene_node_set_size(root, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
 
+    /* Карточка: фиксированная высота, во всю ширину (с учётом полей корня). */
     WidgetNode* card = scene_layout_begin(
-        cli, LAYOUT_STACK, LAYOUT_ALIGN_CENTER, LAYOUT_ALIGN_CENTER,
+        cli, LAYOUT_STACK, LAYOUT_ALIGN_START, LAYOUT_ALIGN_START,
         0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-    scene_node_set_size(card, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
-    scene_node_set_limits(card, 0.0f, 0.0f, 640.0f, 460.0f);
+    scene_node_set_size(card, SIZE_FILL, 0.0f, SIZE_FIXED, 458.0f);
 
     WidgetNode* cbg = scene_add_rect(
         cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
         COL_CARD, COL_CARD_BORDER,
-        2.0f, 16.0f, 16.0f, 0.0f, 8.0f, 0.45f);
+        2.0f, 16.0f, 0.0f, 0.0f, 0.0f, 0.0f);
     scene_node_set_size(cbg, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
 
+    /* Контент карточки: сверху статус/имя/номер, снизу кнопка. */
     WidgetNode* col = scene_layout_begin(
-        cli, LAYOUT_COLUMN, LAYOUT_ALIGN_SPACE_BETWEEN, LAYOUT_ALIGN_CENTER,
-        24.0f, 24.0f, 24.0f, 24.0f, 16.0f);
-    scene_node_set_size(col, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
-
-    WidgetNode* info = scene_layout_begin(
         cli, LAYOUT_COLUMN, LAYOUT_ALIGN_START, LAYOUT_ALIGN_CENTER,
-        0.0f, 0.0f, 0.0f, 0.0f, 8.0f);
-    scene_node_set_size(info, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
+        24.0f, 70.0f, 24.0f, 56.0f, 0.0f);
+    scene_node_set_size(col, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
 
     WidgetNode* t1 = scene_add_text_ex(
         cli, WIDGET_ID_NONE, cast(const(char)*)"Идёт вызов...",
         0.85f, COL_SUCCESS, 1);
     scene_node_set_size(t1, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
+
+    WidgetNode* gap1 = scene_add_rect(
+        cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
+        0x00000000u, 0x00000000u, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    scene_node_set_size(gap1, SIZE_FILL, 0.0f, SIZE_FIXED, 52.0f);
+
     WidgetNode* t2 = scene_add_text_ex(
         cli, WIDGET_ID_NONE, st.contact_name, 1.35f, COL_TEXT, 1);
     scene_node_set_size(t2, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
+
+    WidgetNode* gap2 = scene_add_rect(
+        cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
+        0x00000000u, 0x00000000u, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    scene_node_set_size(gap2, SIZE_FILL, 0.0f, SIZE_FIXED, 14.0f);
+
     WidgetNode* t3 = scene_add_text_ex(
         cli, WIDGET_ID_NONE, st.contact_phone, 1.05f, COL_TEXT_MUTED, 1);
     scene_node_set_size(t3, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
-    scene_layout_end(cli);
+
+    /* Гибкий промежуток до кнопки. */
+    WidgetNode* spacer = scene_add_rect(
+        cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
+        0x00000000u, 0x00000000u, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    scene_node_set_size(spacer, SIZE_FILL, 0.0f, SIZE_WEIGHT, 0.0f);
+    scene_node_set_weight(spacer, 1.0f);
 
     WidgetNode* btn = scene_add_button(
         cli, WIDGET_ID_ENDCALL, 0.0f, 0.0f, 0.0f, 0.0f,
         COL_TEXT, COL_DANGER_BG, cast(const(char)*)"Завершить");
-    scene_node_set_size(btn, SIZE_FILL, 0.0f, SIZE_FIXED, 56.0f);
-    scene_node_set_limits(btn, 0.0f, 0.0f, 320.0f, 0.0f);
+    scene_node_set_size(btn, SIZE_FIXED, 280.0f, SIZE_FIXED, 52.0f);
 
     scene_layout_end(cli);
     scene_layout_end(cli);
