@@ -22,6 +22,8 @@ private int setup_window(Server* s, const(char)* fnt_path,
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return -1;
     }
+    /* Одинаково на Android и на десктопе: OpenGL ES 2.0. */
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, cb_SDL_GL_CONTEXT_PROFILE_ES());
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
     SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
@@ -32,9 +34,13 @@ private int setup_window(Server* s, const(char)* fnt_path,
     int win_w = 480, win_h = 854;
     SDL_WindowFlags wflags = cast(SDL_WindowFlags)(
         cb_SDL_WINDOW_OPENGL() | cb_SDL_WINDOW_RESIZABLE());
-    const(char)* vdrv = SDL_GetCurrentVideoDriver();
-    if (vdrv && strcmp(vdrv, "kmsdrm") == 0)
+    version(Android) {
         wflags |= cb_SDL_WINDOW_FULLSCREEN();
+    } else {
+        const(char)* vdrv = SDL_GetCurrentVideoDriver();
+        if (vdrv && strcmp(vdrv, "kmsdrm") == 0)
+            wflags |= cb_SDL_WINDOW_FULLSCREEN();
+    }
 
     SDL_Window* win = SDL_CreateWindow("ES2 GUI Server (SDL3)",
                                        win_w, win_h, wflags);

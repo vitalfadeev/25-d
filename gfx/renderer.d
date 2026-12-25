@@ -7,10 +7,12 @@ module gfx.renderer;
 import cimports;
 import ui_core.canvas;
 
-/* ======================== Шейдеры GLSL ES 1.00 ======================== */
+/* ======================== Шейдеры GLSL ES 1.00 (GLES2) ======================== */
+/* Одинаково на Android и на десктопе: OpenGL ES 2.0 / GLSL 100. */
+private enum string SHADER_HEADER = "#version 100\nprecision highp float;\n";
+private enum string SHADER_HEADER_FS = "#version 100\nprecision mediump float;\n";
 
-private immutable string vs_ui_src = `#version 100 es
-precision highp float;
+private immutable string vs_ui_src = SHADER_HEADER ~ q{
 attribute vec2 aPos;
 attribute vec2 aUV;
 attribute vec4 aColor;
@@ -34,10 +36,9 @@ void main() {
     vScreenPos = aPos;
     vClip = aClip;
 }
-`;
+};
 
-private immutable string fs_ui_src = `#version 100 es
-precision mediump float;
+private immutable string fs_ui_src = SHADER_HEADER_FS ~ q{
 varying vec2 vUV;
 varying vec4 vColor;
 varying vec2 vRectSize;
@@ -55,7 +56,7 @@ void main() {
         discard;
     }
     if (vRectSize.x <= 0.0 && vRectSize.y <= 0.0) {
-        float a = texture(uAtlas, vUV).a;
+        float a = texture2D(uAtlas, vUV).a;
         gl_FragColor = vec4(vColor.rgb, vColor.a * a);
         return;
     }
@@ -67,10 +68,9 @@ void main() {
     float fill = 1.0 - smoothstep(-aa, aa, d);
     gl_FragColor = vec4(vColor.rgb, vColor.a * fill);
 }
-`;
+};
 
-private immutable string vs_img_src = `#version 100 es
-precision highp float;
+private immutable string vs_img_src = SHADER_HEADER ~ q{
 attribute vec2 aQuadPos;
 attribute vec4 aRect;
 uniform vec2 uScreen;
@@ -81,14 +81,13 @@ void main() {
     gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
     vUV = aQuadPos;
 }
-`;
+};
 
-private immutable string fs_img_src = `#version 100 es
-precision mediump float;
+private immutable string fs_img_src = SHADER_HEADER_FS ~ q{
 varying vec2 vUV;
 uniform sampler2D uImage;
-void main() { gl_FragColor = texture(uImage, vUV); }
-`;
+void main() { gl_FragColor = texture2D(uImage, vUV); }
+};
 
 __gshared immutable float[] quad_pos = [0.0f,0.0f, 1.0f,0.0f,
                                         0.0f,1.0f, 1.0f,1.0f];

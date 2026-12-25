@@ -64,10 +64,10 @@ private void launch_call_screen(const(char)* name, const(char)* phone) {
                 phone, err.ptr);
         return;
     }
+    bins_init();
     pid_t pid = fork();
     if (pid < 0) { perror("[Contacts] fork"); return; }
     if (pid == 0) {
-        bins_init();
         execl(g_client3_bin.ptr, "app_client3", name, phone,
               cast(const(char)*)null);
         perror("[Contacts] execl app_client3");
@@ -78,10 +78,10 @@ private void launch_call_screen(const(char)* name, const(char)* phone) {
 }
 
 private void launch_add_contact_screen() {
+    bins_init();
     pid_t pid = fork();
     if (pid < 0) { perror("[Contacts] fork"); return; }
     if (pid == 0) {
-        bins_init();
         execl(g_client4_bin.ptr, "app_client4", cast(const(char)*)null);
         perror("[Contacts] execl app_client4");
         _exit(127);
