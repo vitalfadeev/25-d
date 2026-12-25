@@ -1,5 +1,1 @@
-git add -A .
-git commit -m "upd"
-git push
-
-# ciadpi-x86_64 --tlsrec 3+s --auto=torst --timeout 3
+/home/vf/src/font-gles2-server/25-d/scripts/linux/1-git-up.sh

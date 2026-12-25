@@ -1,6 +1,5 @@
 #!/bin/bash
-_NAME=`basename "$( cd "$(dirname "$0")" && pwd )"`
-echo $_NAME
+_NAME=25-d
 git init
 git add -A .
 git commit -m "init"
