@@ -8,6 +8,11 @@ DFLAGS  ?= -O2
 CFLAGS  ?= -O2
 LDFLAGS ?=
 
+BUILD_LINUX_DIR := build/linux
+$(shell mkdir -p $(BUILD_LINUX_DIR))
+# Все .o кладём в build/linux
+DFLAGS  += -od=$(BUILD_LINUX_DIR)
+
 PKG_CONFIG  ?= pkg-config
 PNG_CFLAGS  := $(shell $(PKG_CONFIG) --cflags libpng 2>/dev/null)
 PNG_LIBS    := $(shell $(PKG_CONFIG) --libs   libpng 2>/dev/null || echo -lpng)
@@ -43,7 +48,7 @@ SERVER_SRCS := server/font_loader.d server/client_slots.d server/client_protocol
 GUI_SERVER_SRCS := $(SERVER_SRCS) $(LAYOUT_SRCS) $(WIDGET_SRCS) $(CORE_SRCS) \
                    gfx/renderer.d $(SYS_SRCS) cimports.c
 GUI_SERVER_HEADERS := $(wildcard protocol/*.h) server/socket_poller.h cimports.c
-SOCKET_POLLER_OBJ := server/socket_poller.o
+SOCKET_POLLER_OBJ := $(BUILD_LINUX_DIR)/socket_poller.o
 
 SERVICE_RUNTIME_SRCS := service/runtime/service_runtime.d sys/ipc.d sys/net.d sys/paths.d cimports.c
 SERVICE_SRCS   := service/contact/service.d service/contact/store.d $(SERVICE_RUNTIME_SRCS)
@@ -58,7 +63,7 @@ UIKIT_SRCS := client/ui_kit/theme.d client/ui_kit/layout.d
 CLIENT_HEADERS := $(wildcard protocol/*.h) cimports.c
 
 # Клиенты — с оптимизацией под размер
-DFLAGS_CLIENT   := -Os
+DFLAGS_CLIENT   := -Os -od=$(BUILD_LINUX_DIR)
 LDFLAGS_CLIENT  := -L=--gc-sections -L=--as-needed \
                    -L=--strip-all -L=--build-id=none
 
@@ -137,7 +142,7 @@ run: all
 	./$(CLIENT2_BIN)
 
 clean:
-	rm -f $(GUI_SERVER_BIN) $(GUI_SERVER_BIN).o $(SERVICE_BIN) $(SERVICE_BIN).o $(PHONE_BIN) $(PHONE_BIN).o $(CLIENT_BIN) $(CLIENT_BIN).o $(CLIENT2_BIN) $(CLIENT2_BIN).o $(CLIENT3_BIN) $(CLIENT3_BIN).o $(CLIENT4_BIN) $(CLIENT4_BIN).o $(SOCKET_POLLER_OBJ) *.o
+	rm -f $(GUI_SERVER_BIN) $(GUI_SERVER_BIN).o $(SERVICE_BIN) $(SERVICE_BIN).o $(PHONE_BIN) $(PHONE_BIN).o $(CLIENT_BIN) $(CLIENT_BIN).o $(CLIENT2_BIN) $(CLIENT2_BIN).o $(CLIENT3_BIN) $(CLIENT3_BIN).o $(CLIENT4_BIN) $(CLIENT4_BIN).o $(SOCKET_POLLER_OBJ) $(BUILD_LINUX_DIR)/*.o *.o
 
 help:
 	@echo "Цели:"
