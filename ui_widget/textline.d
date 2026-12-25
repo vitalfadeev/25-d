@@ -8,6 +8,7 @@ import ui_core.text;
 import ui_widget.style;
 import ui_layout.types;
 import ui_widget.types;
+import server.theme;
 
 bool textline_widget_hit(const(WidgetNode)* w, float mx, float my) {
     if (w.size < TextlineWidget.sizeof) return false;
@@ -42,11 +43,14 @@ void textline_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
     const(TextlineWidget)* t = cast(const(TextlineWidget)*)w;
     if (cast(size_t)t.text_offset + t.text_length > string_used) return;
 
-    uint border_col = t.focused ? t.border_focus : t.border_fg;
+    uint fg, bg, border, border_focus;
+    theme_input_colors(t.style_role, &fg, &bg, &border, &border_focus);
+
+    uint border_col = t.focused ? border_focus : border;
     pushRect(c, w.x - TL_BORDER, w.y - TL_BORDER,
              w.w + 2.0f * TL_BORDER, w.h + 2.0f * TL_BORDER,
              border_col, TL_CORNER);
-    pushRect(c, w.x, w.y, w.w, w.h, t.bg, TL_CORNER);
+    pushRect(c, w.x, w.y, w.w, w.h, bg, TL_CORNER);
 
     const(char)* text = cast(const(char)*)"";
     if (t.text_length > 0)
@@ -61,12 +65,12 @@ void textline_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
     char[512] buf;
     ui_truncate_text(fi, text, TL_TEXT_SCALE, max_w, buf.ptr, buf.length);
     if (buf[0])
-        pushText(c, fi, buf.ptr, tx, ty, TL_TEXT_SCALE, t.fg);
+        pushText(c, fi, buf.ptr, tx, ty, TL_TEXT_SCALE, fg);
 
     if (t.focused) {
         float caret_x = tx + ui_measure_text(fi, buf.ptr, TL_TEXT_SCALE) + 2.0f;
         float limit_x = w.x + w.w - TL_TEXT_PAD;
         if (caret_x > limit_x) caret_x = limit_x;
-        pushRect(c, caret_x, ty, 2.0f, line_h, t.fg, 0.0f);
+        pushRect(c, caret_x, ty, 2.0f, line_h, fg, 0.0f);
     }
 }

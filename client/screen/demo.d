@@ -8,7 +8,7 @@ import client.runtime.loop;
 import client.runtime.session;
 import client.runtime.scene_writer;
 import client.runtime.image;
-import client.ui_kit.theme;
+/* цвета берутся из серверной темы (protocol/theme.h) */
 
 enum int WIDGET_ID_BTN_PAY  = 0;
 enum int WIDGET_ID_BTN_REC  = 1;
@@ -64,7 +64,6 @@ private void render_screen(void* ctx, Client* cli) {
     snprintf(clock_str.ptr, clock_str.length, "%02d:%02d:%02d",
              t.tm_hour, t.tm_min, t.tm_sec);
 
-    cli.scene.bg_color = COL_BG;
     scene_begin(cli);
 
     WidgetNode* root = scene_layout_begin(
@@ -79,7 +78,7 @@ private void render_screen(void* ctx, Client* cli) {
     scene_node_set_size(header, SIZE_FILL, 0.0f, SIZE_FIXED, 64.0f);
     WidgetNode* hbg = scene_add_rect(
         cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
-        0x1E2634FFu, 0x3B82F6FFu, 2.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.35f);
+        0.0f, THEME_ROLE_SURFACE);
     scene_node_set_size(hbg, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
     WidgetNode* hrow = scene_layout_begin(
         cli, LAYOUT_ROW, LAYOUT_ALIGN_SPACE_BETWEEN, LAYOUT_ALIGN_CENTER,
@@ -87,9 +86,9 @@ private void render_screen(void* ctx, Client* cli) {
     scene_node_set_size(hrow, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
     scene_add_text_ex(cli, WIDGET_ID_NONE,
                       cast(const(char)*)"ТЕРМИНАЛ САМООБСЛУЖИВАНИЯ",
-                      1.0f, COL_TEXT, 0);
+                      1.0f, THEME_ROLE_TEXT, 0);
     scene_add_text_ex(cli, WIDGET_ID_NONE, clock_str.ptr,
-                      1.0f, 0x00FF88FFu, 0);
+                      1.0f, THEME_ROLE_SUCCESS, 0);
     scene_layout_end(cli);
     scene_layout_end(cli);
 
@@ -100,7 +99,7 @@ private void render_screen(void* ctx, Client* cli) {
     scene_node_set_size(card, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
     WidgetNode* cbg = scene_add_rect(
         cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
-        0x1C222DFFu, 0x475569FFu, 2.0f, 12.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+        12.0f, THEME_ROLE_SURFACE);
     scene_node_set_size(cbg, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
     WidgetNode* ccol = scene_layout_begin(
         cli, LAYOUT_COLUMN, LAYOUT_ALIGN_START, LAYOUT_ALIGN_START,
@@ -108,10 +107,10 @@ private void render_screen(void* ctx, Client* cli) {
     scene_node_set_size(ccol, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
     scene_add_text_ex(cli, WIDGET_ID_NONE,
                       cast(const(char)*)"Прямоугольники + виджеты на стороне сервера (ES 3.0)",
-                      0.85f, 0xE2E8F0FFu, 0);
+                      0.85f, THEME_ROLE_TEXT_SOFT, 0);
     scene_add_text_ex(cli, WIDGET_ID_NONE,
                       cast(const(char)*)"Button и ListView раскладываются в rects + glyphs",
-                      0.80f, COL_TEXT_MUTED, 0);
+                      0.80f, THEME_ROLE_TEXT_MUTED, 0);
     scene_layout_end(cli);
     scene_layout_end(cli);
 
@@ -126,26 +125,26 @@ private void render_screen(void* ctx, Client* cli) {
     scene_node_set_size(brow, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
     WidgetNode* bpay = scene_add_button(
         cli, WIDGET_ID_BTN_PAY, 0.0f, 0.0f, 0.0f, 0.0f,
-        COL_TEXT_ON_ACCENT, COL_SUCCESS_BG,
+        THEME_ROLE_BUTTON_PRIMARY,
         cast(const(char)*)"Оплатить");
     scene_node_set_size(bpay, SIZE_WEIGHT, 0.0f, SIZE_FIXED, 56.0f);
     scene_node_set_weight(bpay, 1.0f);
     WidgetNode* brec = scene_add_button(
         cli, WIDGET_ID_BTN_REC, 0.0f, 0.0f, 0.0f, 0.0f,
-        COL_TEXT, 0x2563EBFFu, cast(const(char)*)"Печать чека");
+        THEME_ROLE_BUTTON_INFO, cast(const(char)*)"Печать чека");
     scene_node_set_size(brec, SIZE_WEIGHT, 0.0f, SIZE_FIXED, 56.0f);
     scene_node_set_weight(brec, 1.0f);
     scene_layout_end(cli);
     WidgetNode* bcan = scene_add_button(
         cli, WIDGET_ID_BTN_CAN, 0.0f, 0.0f, 0.0f, 0.0f,
-        COL_ERROR, 0x331820FFu, cast(const(char)*)"Отмена операции");
+        THEME_ROLE_BUTTON_DANGER, cast(const(char)*)"Отмена операции");
     scene_node_set_size(bcan, SIZE_FILL, 0.0f, SIZE_FIXED, 56.0f);
     scene_layout_end(cli);
 
     /* Список: занимает оставшуюся высоту */
     WidgetNode* lv = scene_add_listview(
         cli, WIDGET_ID_LISTVIEW, 0.0f, 0.0f, 0.0f, 0.0f,
-        COL_ACCENT, COL_SURFACE, COL_TEXT, COL_ACCENT,
+        THEME_ROLE_LISTVIEW,
         st.selected_index, demo_items.ptr, DEMO_ITEM_COUNT);
     scene_node_set_size(lv, SIZE_FILL, 0.0f, SIZE_WEIGHT, 0.0f);
     scene_node_set_weight(lv, 1.0f);

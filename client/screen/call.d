@@ -8,7 +8,7 @@ import client.runtime.loop;
 import client.runtime.session;
 import client.runtime.scene_writer;
 import client.links.phone;
-import client.ui_kit.theme;
+/* цвета берутся из серверной темы (protocol/theme.h) */
 
 enum int WIDGET_ID_ENDCALL = 1;
 
@@ -21,7 +21,6 @@ struct CallScreen {
 
 private void render_screen(void* ctx, Client* cli) {
     CallScreen* st = cast(CallScreen*)ctx;
-    cli.scene.bg_color = COL_BG;
     scene_begin(cli);
 
     /* Корень: колонка, как в contacts.d. */
@@ -37,7 +36,7 @@ private void render_screen(void* ctx, Client* cli) {
     scene_node_set_size(hdr, SIZE_FILL, 0.0f, SIZE_FIXED, 120.0f);
     WidgetNode* htext = scene_add_text_ex(
         cli, WIDGET_ID_NONE, st.contact_phone,
-        (2.0f / 1.5f) * 1.25f, COL_TEXT, 1);
+        (2.0f / 1.5f) * 1.25f, THEME_ROLE_TEXT, 1);
     scene_node_set_size(htext, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
     scene_layout_end(cli);
 
@@ -49,8 +48,7 @@ private void render_screen(void* ctx, Client* cli) {
 
     WidgetNode* cbg = scene_add_rect(
         cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
-        COL_CARD, COL_CARD_BORDER,
-        2.0f, 16.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+        16.0f, THEME_ROLE_SURFACE);
     scene_node_set_size(cbg, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
 
     /* Контент карточки: сверху статус/имя/номер, снизу кнопка. */
@@ -61,33 +59,33 @@ private void render_screen(void* ctx, Client* cli) {
 
     WidgetNode* t1 = scene_add_text_ex(
         cli, WIDGET_ID_NONE, cast(const(char)*)"Идёт вызов...",
-        0.85f, COL_SUCCESS, 1);
+        0.85f, THEME_ROLE_SUCCESS, 1);
     scene_node_set_size(t1, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
 
-    WidgetNode* gap1 = scene_add_rect(
-        cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
-        0x00000000u, 0x00000000u, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    WidgetNode* gap1 = scene_layout_begin(cli, LAYOUT_COLUMN,
+        LAYOUT_ALIGN_START, LAYOUT_ALIGN_START, 0,0,0,0, 0);
     scene_node_set_size(gap1, SIZE_FILL, 0.0f, SIZE_FIXED, 22.0f);
+    scene_layout_end(cli);
 
     WidgetNode* t2 = scene_add_text_ex(
-        cli, WIDGET_ID_NONE, st.contact_name, 1.35f, COL_TEXT, 1);
+        cli, WIDGET_ID_NONE, st.contact_name, 1.35f, THEME_ROLE_TEXT, 1);
     scene_node_set_size(t2, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
 
-    WidgetNode* gap2 = scene_add_rect(
-        cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
-        0x00000000u, 0x00000000u, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    WidgetNode* gap2 = scene_layout_begin(cli, LAYOUT_COLUMN,
+        LAYOUT_ALIGN_START, LAYOUT_ALIGN_START, 0,0,0,0, 0);
     scene_node_set_size(gap2, SIZE_FILL, 0.0f, SIZE_FIXED, 14.0f);
+    scene_layout_end(cli);
 
     /* Гибкий промежуток до кнопки. */
-    WidgetNode* spacer = scene_add_rect(
-        cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
-        0x00000000u, 0x00000000u, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    WidgetNode* spacer = scene_layout_begin(cli, LAYOUT_COLUMN,
+        LAYOUT_ALIGN_START, LAYOUT_ALIGN_START, 0,0,0,0, 0);
     scene_node_set_size(spacer, SIZE_FILL, 0.0f, SIZE_FIXED, 52.0f);
     scene_node_set_weight(spacer, 1.0f);
+    scene_layout_end(cli);
 
     WidgetNode* btn = scene_add_button(
         cli, WIDGET_ID_ENDCALL, 0.0f, 0.0f, 0.0f, 0.0f,
-        COL_TEXT, COL_DANGER_BG, cast(const(char)*)"Завершить");
+        THEME_ROLE_BUTTON_DANGER, cast(const(char)*)"Завершить");
     scene_node_set_size(btn, SIZE_FIXED, 280.0f, SIZE_FIXED, 52.0f);
 
     scene_layout_end(cli);

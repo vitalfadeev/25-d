@@ -147,12 +147,13 @@ typedef struct {
 typedef struct {
     WidgetNode node;
     RectStyle  style;
+    uint32_t style_role;    /* роль из theme.h; цвет берётся на сервере */
 } RectWidget;
 
 typedef struct {
     WidgetNode node;
     float    scale;
-    uint32_t color;
+    uint32_t style_role;    /* роль цвета из theme.h; клиент не передаёт цвет */
     uint8_t  text_align;    /* 0=left, 1=center, 2=right */
     uint8_t  pad[3];
     uint32_t text_offset;
@@ -161,7 +162,8 @@ typedef struct {
 
 typedef struct {
     WidgetNode node;
-    uint32_t fg, bg;
+    uint32_t style_role;    /* роль кнопки из theme.h */
+    uint32_t reserved;
     uint32_t text_offset;
     uint32_t text_length;
     float    glass_scale;
@@ -169,8 +171,10 @@ typedef struct {
 
 typedef struct {
     WidgetNode node;
-    uint32_t fg, bg;
-    uint32_t selected_fg, selected_bg;
+    uint32_t style_role;    /* роль listview из theme.h */
+    uint32_t reserved0;
+    uint32_t reserved1;
+    uint32_t reserved2;
     int32_t  selected_index;
     int32_t  item_count;
     uint32_t text_offset;
@@ -189,9 +193,10 @@ typedef struct {
 
 typedef struct {
     WidgetNode node;
-    uint32_t fg, bg;
-    uint32_t border_fg;
-    uint32_t border_focus;
+    uint32_t style_role;    /* роль поля ввода из theme.h */
+    uint32_t reserved0;
+    uint32_t reserved1;
+    uint32_t reserved2;
     int32_t  focused;
     uint32_t text_offset;
     uint32_t text_length;

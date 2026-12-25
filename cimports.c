@@ -52,6 +52,7 @@ int waitpid(int pid, int *status, int options);
 #include <csv.h>
 
 #include "protocol/ipc.h"
+#include "protocol/theme.h"
 #include "protocol/scene.h"
 #include "protocol/gui.h"
 #include "protocol/contact.h"

@@ -14,7 +14,7 @@ float ui_centered_x(const(Client)* cli, const(char)* text, float scale,
 
 void ui_add_centered_text(Client* cli, const(char)* text,
                           float container_x, float container_w,
-                          float y, float scale, uint32_t color) {
+                          float y, float scale, uint32_t style_role) {
     float x = ui_centered_x(cli, text, scale, container_x, container_w);
-    scene_add_text(cli, WIDGET_ID_NONE, text, x, y, scale, color);
+    scene_add_text(cli, WIDGET_ID_NONE, text, x, y, scale, style_role);
 }

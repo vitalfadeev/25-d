@@ -9,7 +9,7 @@ import client.runtime.session;
 import client.runtime.scene_writer;
 import client.links.contact;
 import client.links.phone;
-import client.ui_kit.theme;
+/* цвета берутся из серверной темы (protocol/theme.h) */
 import ui_widget.style;
 
 enum int WIDGET_ID_CONTACTS = 0;
@@ -197,7 +197,6 @@ private void on_disconnect(void* ctx) {
 
 private void render_screen(void* ctx, Client* cli) {
     ContactsScreen* st = cast(ContactsScreen*)ctx;
-    cli.scene.bg_color = COL_BG;
     scene_begin(cli);
 
     WidgetNode* root = scene_layout_begin(
@@ -217,13 +216,13 @@ private void render_screen(void* ctx, Client* cli) {
     scene_node_set_size(hdr, SIZE_FILL, 0.0f, SIZE_FIXED, HEADER_H);
     WidgetNode* htext = scene_add_text_ex(
         cli, WIDGET_ID_NONE, header,
-        (2.0f / 1.5f) * 1.25f, COL_TEXT, 1);
+        (2.0f / 1.5f) * 1.25f, THEME_ROLE_TEXT, 1);
     scene_node_set_size(htext, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
     scene_layout_end(cli);
 
     WidgetNode* lv = scene_add_listview(
         cli, WIDGET_ID_CONTACTS, 0.0f, 0.0f, 0.0f, 0.0f,
-        COL_ACCENT, COL_SURFACE, COL_TEXT, COL_ACCENT,
+        THEME_ROLE_LISTVIEW,
         st.selected_index, st.contact_ptrs.ptr, st.count);
     scene_node_set_size(lv, SIZE_FILL, 0.0f, SIZE_WEIGHT, 0.0f);
     scene_node_set_weight(lv, 1.0f);
@@ -237,7 +236,7 @@ private void render_screen(void* ctx, Client* cli) {
     scene_node_set_size(bottom, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
     WidgetNode* btn = scene_add_button_glass(
         cli, WIDGET_ID_ADD_BTN, 0.0f, 0.0f, 0.0f, 0.0f,
-        COL_TEXT_ON_ACCENT, COL_BUTTON_BG,
+        THEME_ROLE_BUTTON_NEUTRAL,
         cast(const(char)*)"Добавить", 0.5f);
     scene_node_set_size(btn, SIZE_FILL, 0.0f, SIZE_FIXED, ADD_BTN_H);
     scene_layout_end(cli);

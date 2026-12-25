@@ -9,7 +9,7 @@ import client.runtime.loop;
 import client.runtime.session;
 import client.runtime.scene_writer;
 import client.links.contact;
-import client.ui_kit.theme;
+/* цвета берутся из серверной темы (protocol/theme.h) */
 import ui_core.text;
 
 enum int WIDGET_ID_NAME  = 1;
@@ -27,14 +27,14 @@ struct NewContactScreen {
     char[NAME_MAX + 1] name;
     char[PHONE_MAX + 1] phone;
     char[128] status;
-    uint32_t status_color;
+    uint32_t status_role;
     int focus;       /* 0 — имя, 1 — телефон */
     int add_pending;
 }
 
-private void set_status(NewContactScreen* st, const(char)* text, uint32_t color) {
+private void set_status(NewContactScreen* st, const(char)* text, uint32_t role) {
     snprintf(st.status.ptr, st.status.length, "%s", text);
-    st.status_color = color;
+    st.status_role = role;
     st.cli.need_redraw = 1;
 }
 
@@ -49,11 +49,11 @@ private void on_result(void* ctx, const(ContactResult)* res) {
         st.name[0] = '\0';
         st.phone[0] = '\0';
         st.focus = 0;
-        set_status(st, cast(const(char)*)"Контакт сохранен", COL_SUCCESS);
+        set_status(st, cast(const(char)*)"Контакт сохранен", THEME_ROLE_SUCCESS);
     } else {
         fprintf(stderr, "[NewContact] Ошибка сервиса контактов: %s\n",
                 res.text.ptr);
-        set_status(st, res.text.ptr, COL_ERROR);
+        set_status(st, res.text.ptr, THEME_ROLE_DANGER);
     }
     st.cli.need_redraw = 1;
 }
@@ -62,7 +62,7 @@ private void on_disconnect(void* ctx) {
     NewContactScreen* st = cast(NewContactScreen*)ctx;
     if (st.add_pending) {
         st.add_pending = 0;
-        set_status(st, cast(const(char)*)"Сервис контактов недоступен", COL_ERROR);
+        set_status(st, cast(const(char)*)"Сервис контактов недоступен", THEME_ROLE_DANGER);
     }
 }
 
@@ -71,13 +71,13 @@ private void on_disconnect(void* ctx) {
 private void submit_contact(NewContactScreen* st) {
     if (st.add_pending) return;
     if (st.name[0] == '\0' || st.phone[0] == '\0') {
-        set_status(st, cast(const(char)*)"Введите имя и телефон", COL_ERROR);
+        set_status(st, cast(const(char)*)"Введите имя и телефон", THEME_ROLE_DANGER);
         return;
     }
 
     contact_link_tick(&st.link, &st.cb);
     if (st.link.fd < 0) {
-        set_status(st, cast(const(char)*)"Сервис контактов недоступен", COL_ERROR);
+        set_status(st, cast(const(char)*)"Сервис контактов недоступен", THEME_ROLE_DANGER);
         return;
     }
 
@@ -85,26 +85,26 @@ private void submit_contact(NewContactScreen* st) {
                               cast(const(char)*)st.name.ptr,
                               cast(const(char)*)st.phone.ptr) < 0) {
         contact_link_disconnect(&st.link, &st.cb, cb_now_ms());
-        set_status(st, cast(const(char)*)"Сервис контактов недоступен", COL_ERROR);
+        set_status(st, cast(const(char)*)"Сервис контактов недоступен", THEME_ROLE_DANGER);
         return;
     }
     st.add_pending = 1;
-    set_status(st, cast(const(char)*)"Сохранение...", COL_TEXT_MUTED);
+    set_status(st, cast(const(char)*)"Сохранение...", THEME_ROLE_TEXT_MUTED);
 }
 
 /* ======================== Вёрстка ======================== */
 
 private WidgetNode* spacer(Client* cli, float h) {
-    WidgetNode* r = scene_add_rect(
-        cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
-        0x00000000u, 0x00000000u, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    /* Пустой контейнер-разделитель без отрисовки. */
+    WidgetNode* r = scene_layout_begin(cli, LAYOUT_COLUMN,
+        LAYOUT_ALIGN_START, LAYOUT_ALIGN_START, 0,0,0,0, 0);
     scene_node_set_size(r, SIZE_FILL, 0.0f, SIZE_FIXED, h);
+    scene_layout_end(cli);
     return r;
 }
 
 private void render_screen(void* ctx, Client* cli) {
     NewContactScreen* st = cast(NewContactScreen*)ctx;
-    cli.scene.bg_color = COL_BG;
     scene_begin(cli);
 
     /* Компоновка по макету: поля формы с фиксированными отступами. */
@@ -115,21 +115,21 @@ private void render_screen(void* ctx, Client* cli) {
 
     WidgetNode* title = scene_add_text_ex(
         cli, WIDGET_ID_NONE, cast(const(char)*)"Новый контакт",
-        1.2f, COL_TEXT, 1);
+        1.2f, THEME_ROLE_TEXT, 1);
     scene_node_set_size(title, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
 
     spacer(cli, 54.0f);
 
     WidgetNode* name_label = scene_add_text_ex(
         cli, WIDGET_ID_NONE, cast(const(char)*)"Имя",
-        0.85f, COL_TEXT_MUTED, 0);
+        0.85f, THEME_ROLE_TEXT_MUTED, 0);
     scene_node_set_size(name_label, SIZE_WRAP, 0.0f, SIZE_WRAP, 0.0f);
 
     spacer(cli, 14.0f);
 
     WidgetNode* fld_name = scene_add_textline(
         cli, WIDGET_ID_NAME, 0.0f, 0.0f, 0.0f, 0.0f,
-        COL_TEXT_SOFT, COL_FIELD_BG, COL_BORDER, COL_FOCUS,
+        THEME_ROLE_INPUT,
         st.focus == 0, st.name.ptr);
     scene_node_set_size(fld_name, SIZE_FILL, 0.0f, SIZE_FIXED, 58.0f);
 
@@ -137,14 +137,14 @@ private void render_screen(void* ctx, Client* cli) {
 
     WidgetNode* phone_label = scene_add_text_ex(
         cli, WIDGET_ID_NONE, cast(const(char)*)"Телефон",
-        0.85f, COL_TEXT_MUTED, 0);
+        0.85f, THEME_ROLE_TEXT_MUTED, 0);
     scene_node_set_size(phone_label, SIZE_WRAP, 0.0f, SIZE_WRAP, 0.0f);
 
     spacer(cli, 10.0f);
 
     WidgetNode* fld_phone = scene_add_textline(
         cli, WIDGET_ID_PHONE, 0.0f, 0.0f, 0.0f, 0.0f,
-        COL_TEXT_SOFT, COL_FIELD_BG, COL_BORDER, COL_FOCUS,
+        THEME_ROLE_INPUT,
         st.focus == 1, st.phone.ptr);
     scene_node_set_size(fld_phone, SIZE_FILL, 0.0f, SIZE_FIXED, 58.0f);
 
@@ -152,14 +152,14 @@ private void render_screen(void* ctx, Client* cli) {
 
     WidgetNode* btn = scene_add_button(
         cli, WIDGET_ID_ADD, 0.0f, 0.0f, 0.0f, 0.0f,
-        COL_TEXT_ON_ACCENT, COL_SUCCESS_BG,
+        THEME_ROLE_BUTTON_PRIMARY,
         cast(const(char)*)"Сохранить");
     scene_node_set_size(btn, SIZE_FILL, 0.0f, SIZE_FIXED, 54.0f);
 
     if (st.status[0]) {
         spacer(cli, 12.0f);
         WidgetNode* status = scene_add_text_ex(cli, WIDGET_ID_NONE, st.status.ptr,
-                                               0.85f, st.status_color, 0);
+                                               0.85f, st.status_role, 0);
         scene_node_set_size(status, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
     }
 
@@ -228,7 +228,7 @@ extern(C) int main() {
     NewContactScreen st;
     memset(&st, 0, NewContactScreen.sizeof);
     st.cli = &cli;
-    st.status_color = COL_SUCCESS;
+    st.status_role = THEME_ROLE_SUCCESS;
     contact_link_init(&st.link);
     st.link.subscribe = 0;
     st.cb.ctx = &st;

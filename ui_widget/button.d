@@ -9,6 +9,7 @@ import ui_core.text;
 import ui_widget.style;
 import ui_layout.types;
 import ui_widget.types;
+import server.theme;
 
 bool button_widget_hit(const(WidgetNode)* w, float mx, float my) {
     if (w.size < ButtonWidget.sizeof) return false;
@@ -39,6 +40,9 @@ void button_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
     const(ButtonWidget)* b = cast(const(ButtonWidget)*)w;
     if (cast(size_t)b.text_offset + b.text_length > string_used) return;
 
+    uint fg, bg;
+    theme_button_colors(b.style_role, &fg, &bg);
+
     /* Радиус = h/2 => слева и справа полукруги */
     float radius = w.h * 0.5f;
     if (radius > w.w * 0.5f) radius = w.w * 0.5f;
@@ -48,7 +52,7 @@ void button_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
              w.w, w.h, 0x00000040u, radius);
 
     /* Внешняя обводка: на половину темнее фона */
-    uint outer = darken_rgba(b.bg, 1, 2);
+    uint outer = darken_rgba(bg, 1, 2);
     pushRect(c, w.x, w.y, w.w, w.h, outer, radius);
 
     /* Внутренняя белая обводка 2px */
@@ -68,7 +72,7 @@ void button_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
     float fy = iy + bw;
     float fw = iw - 2.0f * bw;
     float fh = ih - 2.0f * bw;
-    pushRect(c, fx, fy, fw, fh, b.bg, ir2);
+    pushRect(c, fx, fy, fw, fh, bg, ir2);
 
     /* Стеклянные блики (яркость задаётся glass_scale) */
     float glass = b.glass_scale;
@@ -91,6 +95,6 @@ void button_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
         pushText(c, fi, text,
                  w.x + (w.w - tw) * 0.5f,
                  w.y + (w.h - th) * 0.5f,
-                 BTN_TEXT_SCALE, b.fg);
+                 BTN_TEXT_SCALE, fg);
     }
 }

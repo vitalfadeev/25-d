@@ -9,6 +9,7 @@ import ui_core.text;
 import ui_widget.style;
 import ui_layout.types;
 import ui_widget.types;
+import server.theme;
 
 /* Геометрия ListView: выбранная строка всегда находится ровно по центру. */
 int32_t listview_center_index(const(ListviewWidget)* lv) {
@@ -102,7 +103,10 @@ private void listview_expand_visual(UiCanvas* c, const(ServerFontInfo)* fi,
                                     const(ubyte)* strings,
                                     const(ListviewWidget)* lv,
                                     float visual_index) {
-    pushRect(c, lv.node.x, lv.node.y, lv.node.w, lv.node.h, lv.bg, LV_CORNER);
+    uint fg, bg, selected_fg, selected_bg, row_even, row_odd;
+    theme_listview_colors(lv.style_role, &fg, &bg, &selected_fg, &selected_bg, &row_even, &row_odd);
+
+    pushRect(c, lv.node.x, lv.node.y, lv.node.w, lv.node.h, bg, LV_CORNER);
 
     float ix = lv.node.x + LV_BORDER;
     float iy = lv.node.y + LV_BORDER;
@@ -135,7 +139,7 @@ private void listview_expand_visual(UiCanvas* c, const(ServerFontInfo)* fi,
         if (ry >= listview_bottom || ry + LV_ROW_H <= listview_top)
             continue;
 
-        uint row_bg = (i & 1) ? 0x1A2330FFu : 0x151B25FFu;
+        uint row_bg = (i & 1) ? row_even : row_odd;
         pushRect(c, ix, ry, iw, LV_ROW_H, row_bg, 0.0f);
     }
 
@@ -144,7 +148,7 @@ private void listview_expand_visual(UiCanvas* c, const(ServerFontInfo)* fi,
         float row_r = LV_CORNER - LV_BORDER;
         float bw = 2.0f;
         pushRect(c, ix, center_top, iw, LV_ROW_H,
-                 darken_rgba(lv.fg, 2, 3), row_r);
+                 darken_rgba(fg, 2, 3), row_r);
 
         float bx = ix + bw;
         float by = center_top + bw;
@@ -154,7 +158,7 @@ private void listview_expand_visual(UiCanvas* c, const(ServerFontInfo)* fi,
         if (br < 0.0f) br = 0.0f;
         if (bwid > 0.0f && bhei > 0.0f) {
             pushRect(c, bx, by, bwid, bhei,
-                     darken_rgba(lv.selected_bg, 4, 9), br);
+                     darken_rgba(selected_bg, 4, 9), br);
 
             float hl_pad = 2.0f;
             float hl_r = br - hl_pad;
@@ -185,9 +189,9 @@ private void listview_expand_visual(UiCanvas* c, const(ServerFontInfo)* fi,
 
         uint row_fg;
         if (i == lv.selected_index) {
-            row_fg = lv.selected_fg;
+            row_fg = selected_fg;
         } else {
-            row_fg = 0xFFFFFFFFu;
+            row_fg = fg;
             float row_center = ry + LV_ROW_H * 0.5f;
             float t;
             if (row_center < center_y) {
@@ -197,7 +201,7 @@ private void listview_expand_visual(UiCanvas* c, const(ServerFontInfo)* fi,
                 float span = (lv.node.y + lv.node.h) - center_y;
                 t = span > 0.0f ? (row_center - center_y) / span : 1.0f;
             }
-            row_fg = mix_rgb(row_fg, lv.bg, t);
+            row_fg = mix_rgb(row_fg, bg, t);
         }
 
         const(char)* left_str = item_str;

@@ -41,7 +41,7 @@ WIDGET_SRCS := ui_widget/style.d ui_widget/types.d ui_widget/rect.d \
 LAYOUT_SRCS := ui_layout/types.d ui_layout/column.d ui_layout/row.d \
                ui_layout/stack.d ui_layout/grid.d ui_layout/flex.d \
                ui_layout/absolute.d ui_layout/ops.d ui_layout/engine.d
-SERVER_SRCS := server/font_loader.d server/client_slots.d server/client_protocol.d \
+SERVER_SRCS := server/theme.d server/font_loader.d server/client_slots.d server/client_protocol.d \
                server/scene_layout.d server/scene_query.d \
                server/listview_controller.d server/input.d \
                server/server.d server/frame.d server/main.d

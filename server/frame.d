@@ -14,6 +14,7 @@ import server.listview_controller;
 import server.scene_query;
 import server.input;
 import server.scene_layout;
+import server.theme;
 
 private ubyte* image_pixels(ClientImageBuffer* ib) {
     return cast(ubyte*)ib + ClientImageBuffer.sizeof;
@@ -204,7 +205,8 @@ void server_render(Server* s, const(ListviewScroll)* scrolls,
 
     server_ensure_layout(s, slot);
     Scene* snap = slot.snapshot;
-    uint32_t bg = snap ? snap.bg_color : 0x181C24FFu;
+    /* Цвет фона берётся из серверной темы, а не от клиента. */
+    uint32_t bg = snap ? theme_current().bg : theme_current().bg;
     glClearColor(cast(float)((bg >> 24) & 0xFF) / 255.0f,
                  cast(float)((bg >> 16) & 0xFF) / 255.0f,
                  cast(float)((bg >> 8) & 0xFF) / 255.0f, 1.0f);

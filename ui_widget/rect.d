@@ -6,6 +6,7 @@ import cimports;
 import ui_core.canvas;
 import ui_layout.types;
 import ui_widget.types;
+import server.theme;
 
 bool rect_widget_hit(const(WidgetNode)* w, float mx, float my) {
     if (w.size < RectWidget.sizeof) return false;
@@ -26,9 +27,6 @@ void rect_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
     cast(void)scrolls; cast(void)scroll_count;
     if (w.size < RectWidget.sizeof) return;
     const(RectWidget)* rw = cast(const(RectWidget)*)w;
-    uint col = (cast(uint)rw.style.bg_r << 24) |
-               (cast(uint)rw.style.bg_g << 16) |
-               (cast(uint)rw.style.bg_b << 8)  |
-               cast(uint)rw.style.bg_a;
+    uint col = theme_surface_color(rw.style_role);
     pushRect(c, w.x, w.y, w.w, w.h, col, rw.style.corner_radius);
 }

@@ -7,6 +7,7 @@ import ui_core.canvas;
 import ui_core.text;
 import ui_layout.types;
 import ui_widget.types;
+import server.theme;
 
 bool text_widget_hit(const(WidgetNode)* w, float mx, float my) {
     cast(void)w; cast(void)mx; cast(void)my;
@@ -39,5 +40,6 @@ void text_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
     float x = w.x;
     if (t.text_align == 1) x = w.x + (w.w - tw) * 0.5f;
     else if (t.text_align == 2) x = w.x + w.w - tw;
-    pushText(c, fi, text, x, w.y, t.scale, t.color);
+    uint color = theme_text_color(t.style_role);
+    pushText(c, fi, text, x, w.y, t.scale, color);
 }

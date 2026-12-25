@@ -28,12 +28,11 @@ int scene_resize_bytes(Client* cli, uint32_t widget_bytes, uint32_t str_cap) {
     ns.string_capacity = str_cap;
     ns.string_used     = 0;
     ns.scene_id        = 0;
-    ns.bg_color        = 0x12161EFFu;
+    ns.bg_color        = 0; /* цвет фона задаётся серверной темой */
     ns.first_root      = -1;
     ns.last_root       = -1;
 
     if (cli.scene) {
-        ns.bg_color = cli.scene.bg_color;
         ns.scene_id = cli.scene.scene_id;
         ns.first_root = cli.scene.first_root;
         ns.last_root = cli.scene.last_root;
@@ -302,10 +301,7 @@ private void set_rgba8(ubyte* r, ubyte* g, ubyte* b, ubyte* a, uint32_t rgba) {
 
 WidgetNode* scene_add_rect(Client* cli, int32_t widget_id,
                            float x, float y, float w, float h,
-                           uint32_t bg, uint32_t fg, float border_w,
-                           float corner_radius, float shadow_radius,
-                           float shadow_ox, float shadow_oy,
-                           float shadow_opacity) {
+                           float corner_radius, uint32_t style_role) {
     RectWidget* rw = cast(RectWidget*)scene_node_alloc(
         cli, WIDGET_RECT, RectWidget.sizeof);
     if (!rw) return null;
@@ -313,20 +309,13 @@ WidgetNode* scene_add_rect(Client* cli, int32_t widget_id,
     rw.node.w_mode = SIZE_FIXED; rw.node.w_value = w;
     rw.node.h_mode = SIZE_FIXED; rw.node.h_value = h;
     apply_manual_pos(&rw.node, x, y);
-    RectStyle* r = &rw.style;
-    set_rgba8(&r.bg_r, &r.bg_g, &r.bg_b, &r.bg_a, bg);
-    set_rgba8(&r.fg_r, &r.fg_g, &r.fg_b, &r.fg_a, fg);
-    r.border_width    = border_w;
-    r.corner_radius   = corner_radius;
-    r.shadow_radius   = shadow_radius;
-    r.shadow_opacity  = shadow_opacity;
-    r.shadow_offset_x = shadow_ox;
-    r.shadow_offset_y = shadow_oy;
+    rw.style.corner_radius = corner_radius;
+    rw.style_role = style_role;
     return &rw.node;
 }
 
 WidgetNode* scene_add_text_ex(Client* cli, int32_t widget_id,
-                              const(char)* str, float scale, uint32_t color,
+                              const(char)* str, float scale, uint32_t style_role,
                               uint8_t text_align) {
     uint32_t off = scene_store_string(cli, str);
     if (off == IPC_ERR) return null;
@@ -337,7 +326,7 @@ WidgetNode* scene_add_text_ex(Client* cli, int32_t widget_id,
     t.node.w_mode = SIZE_WRAP;
     t.node.h_mode = SIZE_WRAP;
     t.scale = scale;
-    t.color = color;
+    t.style_role = style_role;
     t.text_align = text_align;
     t.text_offset = off;
     t.text_length = cast(uint32_t)(strlen(str) + 1);
@@ -345,8 +334,8 @@ WidgetNode* scene_add_text_ex(Client* cli, int32_t widget_id,
 }
 
 WidgetNode* scene_add_text(Client* cli, int32_t widget_id, const(char)* str,
-                           float x, float y, float scale, uint32_t color) {
-    WidgetNode* n = scene_add_text_ex(cli, widget_id, str, scale, color, 0);
+                           float x, float y, float scale, uint32_t style_role) {
+    WidgetNode* n = scene_add_text_ex(cli, widget_id, str, scale, style_role, 0);
     if (n) apply_manual_pos(n, x, y);
     return n;
 }
@@ -357,7 +346,7 @@ float client_measure_text(const(Client)* cli, const(char)* text, float scale) {
 
 private WidgetNode* scene_add_button_impl(Client* cli, int32_t widget_id,
                                           float x, float y, float w, float h,
-                                          uint32_t fg, uint32_t bg,
+                                          uint32_t style_role,
                                           const(char)* str,
                                           float glass_scale) {
     uint32_t off = scene_store_string(cli, str);
@@ -371,7 +360,8 @@ private WidgetNode* scene_add_button_impl(Client* cli, int32_t widget_id,
     if (h > 0.0f) { b.node.h_mode = SIZE_FIXED; b.node.h_value = h; }
     else b.node.h_mode = SIZE_WRAP;
     apply_manual_pos(&b.node, x, y);
-    b.fg = fg; b.bg = bg;
+    b.style_role = style_role;
+    b.reserved = 0;
     b.text_offset = off;
     b.text_length = cast(uint32_t)(strlen(str) + 1);
     b.glass_scale = glass_scale;
@@ -380,23 +370,22 @@ private WidgetNode* scene_add_button_impl(Client* cli, int32_t widget_id,
 
 WidgetNode* scene_add_button(Client* cli, int32_t widget_id,
                              float x, float y, float w, float h,
-                             uint32_t fg, uint32_t bg, const(char)* str) {
+                             uint32_t style_role, const(char)* str) {
     return scene_add_button_impl(cli, widget_id, x, y, w, h,
-                                 fg, bg, str, 1.0f);
+                                 style_role, str, 1.0f);
 }
 
 WidgetNode* scene_add_button_glass(Client* cli, int32_t widget_id,
                                    float x, float y, float w, float h,
-                                   uint32_t fg, uint32_t bg, const(char)* str,
+                                   uint32_t style_role, const(char)* str,
                                    float glass_scale) {
     return scene_add_button_impl(cli, widget_id, x, y, w, h,
-                                 fg, bg, str, glass_scale);
+                                 style_role, str, glass_scale);
 }
 
 WidgetNode* scene_add_listview(Client* cli, int32_t widget_id,
                                float x, float y, float w, float h,
-                               uint32_t fg, uint32_t bg,
-                               uint32_t selected_fg, uint32_t selected_bg,
+                               uint32_t style_role,
                                int selected_index,
                                const(char)** items, int item_count) {
     uint32_t total = 0;
@@ -411,9 +400,10 @@ WidgetNode* scene_add_listview(Client* cli, int32_t widget_id,
     if (h > 0.0f) { lv.node.h_mode = SIZE_FIXED; lv.node.h_value = h; }
     else lv.node.h_mode = SIZE_WRAP;
     apply_manual_pos(&lv.node, x, y);
-    lv.fg = fg; lv.bg = bg;
-    lv.selected_fg = selected_fg;
-    lv.selected_bg = selected_bg;
+    lv.style_role = style_role;
+    lv.reserved0 = 0;
+    lv.reserved1 = 0;
+    lv.reserved2 = 0;
     lv.selected_index = selected_index;
     lv.item_count = item_count;
     lv.text_offset = off;
@@ -438,8 +428,7 @@ WidgetNode* scene_add_image(Client* cli, int32_t widget_id,
 
 WidgetNode* scene_add_textline(Client* cli, int32_t widget_id,
                                float x, float y, float w, float h,
-                               uint32_t fg, uint32_t bg,
-                               uint32_t border_fg, uint32_t border_focus,
+                               uint32_t style_role,
                                int focused, const(char)* text) {
     const(char)* s = text ? text : "";
     uint32_t off = scene_store_string(cli, s);
@@ -453,9 +442,10 @@ WidgetNode* scene_add_textline(Client* cli, int32_t widget_id,
     if (h > 0.0f) { t.node.h_mode = SIZE_FIXED; t.node.h_value = h; }
     else t.node.h_mode = SIZE_WRAP;
     apply_manual_pos(&t.node, x, y);
-    t.fg = fg; t.bg = bg;
-    t.border_fg = border_fg;
-    t.border_focus = border_focus;
+    t.style_role = style_role;
+    t.reserved0 = 0;
+    t.reserved1 = 0;
+    t.reserved2 = 0;
     t.focused = focused;
     t.text_offset = off;
     t.text_length = cast(uint32_t)(strlen(s) + 1);
