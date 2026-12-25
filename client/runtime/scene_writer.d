@@ -13,7 +13,7 @@ import client.runtime.types;
 
 int scene_resize_bytes(Client* cli, uint32_t widget_bytes, uint32_t str_cap) {
     size_t sz = calc_scene_size(widget_bytes, str_cap);
-    int nfd = memfd_create("client_scene_buffer", MFD_CLOEXEC);
+    int nfd = cb_memfd_create("client_scene_buffer", MFD_CLOEXEC);
     if (nfd < 0 || ftruncate(nfd, cast(off_t)sz) < 0) {
         perror("memfd"); return -1;
     }

@@ -15,8 +15,22 @@ import ui_widget.style;
 enum int WIDGET_ID_CONTACTS = 0;
 enum int WIDGET_ID_ADD_BTN  = 1;
 enum int MAX_CONTACTS       = 256;
-static immutable char[14] CLIENT3_BIN_PATH = "./app_client3";
-static immutable char[14] CLIENT4_BIN_PATH = "./app_client4";
+__gshared char[320] g_client3_bin;
+__gshared char[320] g_client4_bin;
+__gshared int g_bins_ready;
+
+private void copy_bin_path(char* dst, size_t cap, const(char)* envname, const(char)* fallback) {
+    const(char)* v = getenv(envname);
+    if (!v || !v[0]) v = fallback;
+    size_t i = 0; while (i + 1 < cap && v[i]) { dst[i] = v[i]; i++; } dst[i] = '\0';
+}
+
+private void bins_init() {
+    if (g_bins_ready) return;
+    copy_bin_path(g_client3_bin.ptr, g_client3_bin.length, "APP_CLIENT3_BIN", "./app_client3");
+    copy_bin_path(g_client4_bin.ptr, g_client4_bin.length, "APP_CLIENT4_BIN", "./app_client4");
+    g_bins_ready = 1;
+}
 
 enum float ADD_BTN_H      = 56.0f;
 enum float ADD_BTN_MARGIN = 16.0f;
@@ -53,25 +67,27 @@ private void launch_call_screen(const(char)* name, const(char)* phone) {
     pid_t pid = fork();
     if (pid < 0) { perror("[Contacts] fork"); return; }
     if (pid == 0) {
-        execl(CLIENT3_BIN_PATH.ptr, "app_client3", name, phone,
+        bins_init();
+        execl(g_client3_bin.ptr, "app_client3", name, phone,
               cast(const(char)*)null);
         perror("[Contacts] execl app_client3");
         _exit(127);
     }
     fprintf(stderr, "[Contacts] Запущен %s (PID %d) для '%s' (%s)\n",
-            CLIENT3_BIN_PATH.ptr, cast(int)pid, name, phone);
+            g_client3_bin.ptr, cast(int)pid, name, phone);
 }
 
 private void launch_add_contact_screen() {
     pid_t pid = fork();
     if (pid < 0) { perror("[Contacts] fork"); return; }
     if (pid == 0) {
-        execl(CLIENT4_BIN_PATH.ptr, "app_client4", cast(const(char)*)null);
+        bins_init();
+        execl(g_client4_bin.ptr, "app_client4", cast(const(char)*)null);
         perror("[Contacts] execl app_client4");
         _exit(127);
     }
     fprintf(stderr, "[Contacts] Запущен %s (PID %d)\n",
-            CLIENT4_BIN_PATH.ptr, cast(int)pid);
+            g_client4_bin.ptr, cast(int)pid);
 }
 
 /* ======================== Форматирование ======================== */

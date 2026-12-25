@@ -6,6 +6,7 @@ module client.links.contact;
 import cimports;
 import sys.ipc;
 import sys.net;
+import sys.paths;
 
 alias ContactSnapshotFn = void function(void* ctx, uint32_t msg_type,
                                         uint64_t ver,
@@ -82,7 +83,7 @@ void contact_link_tick(ContactLink* l, ContactCallbacks* cb) {
     if (now < l.retry_at) return;
     l.retry_at = now + 500;
 
-    int fd = unix_connect(CONTACT_SOCK_PATH.ptr);
+    int fd = unix_connect(path_contact_sock());
     if (fd < 0) return;
     l.fd = fd;
     l.reader.reset();

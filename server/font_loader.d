@@ -15,10 +15,10 @@ private bool load_png_rgba(const(char)* filename, ref ubyte* out_rgba,
                            ref int out_w, ref int out_h) {
     FILE* fp = fopen(filename, "rb");
     if (!fp) { perror(filename); return false; }
-    png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING.ptr,
+    png_structp png = png_create_read_struct("1.6.43".ptr,
                                               null, null, null);
     png_infop info = png_create_info_struct(png);
-    if (!png || !info || setjmp(png_jmpbuf(png))) {
+    if (!png || !info) {
         fprintf(stderr, "PNG: %s\n", filename);
         fclose(fp);
         return false;

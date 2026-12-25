@@ -7,3 +7,8 @@ service/contact_service
 service/phone_service
 makefile.mk
 *.o
+/build/
+/third_party/
+/deps/android-ndk-r30
+/deps/sdk
+/deps/SDL

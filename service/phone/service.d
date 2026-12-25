@@ -3,12 +3,13 @@
 module service.phone.service;
 
 import cimports;
+import sys.paths;
 import service.runtime.service_runtime;
 import service.phone.state;
 
-static PhoneState g_phone;
-static ServiceConn[PHONE_CLIENTS_MAX] g_clients;
-static ServiceHooks g_hooks;
+__gshared PhoneState g_phone;
+__gshared ServiceConn[PHONE_CLIENTS_MAX] g_clients;
+__gshared ServiceHooks g_hooks;
 
 private void send_result(ServiceConn* c, uint32_t status, const(char)* text) {
     PhoneResult res;
@@ -77,13 +78,13 @@ extern(C) int main() {
     for (int i = 0; i < PHONE_CLIENTS_MAX; i++)
         service_conn_init(&g_clients[i]);
 
-    int lsock = service_listen(PHONE_SOCK_PATH.ptr);
+    int lsock = service_listen(path_phone_sock());
     if (lsock < 0) {
         fprintf(stderr, "[PhoneService] не удалось открыть %s\n",
-                PHONE_SOCK_PATH.ptr);
+                path_phone_sock());
         return 1;
     }
-    fprintf(stderr, "[PhoneService] слушаю %s\n", PHONE_SOCK_PATH.ptr);
+    fprintf(stderr, "[PhoneService] слушаю %s\n", path_phone_sock());
 
     g_hooks.ctx = null;
     g_hooks.on_frame = &on_frame;
@@ -91,6 +92,6 @@ extern(C) int main() {
     service_run(lsock, g_clients.ptr, PHONE_CLIENTS_MAX, &g_hooks);
 
     close(lsock);
-    unlink(PHONE_SOCK_PATH.ptr);
+    unlink(path_phone_sock());
     return 0;
 }

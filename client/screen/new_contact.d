@@ -3,6 +3,7 @@
 module client.screen.new_contact;
 
 import cimports;
+import sys.paths;
 import client.runtime.types;
 import client.runtime.loop;
 import client.runtime.session;
@@ -43,7 +44,7 @@ private void on_result(void* ctx, const(ContactResult)* res) {
     /* OK приходит без текста; ERROR всегда несёт текст причины. */
     if (res.text[0] == '\0') {
         fprintf(stderr, "[NewContact] Контакт сохранен: '%s' — '%s' -> %s (v%lu)\n",
-                st.name.ptr, st.phone.ptr, CONTACT_CSV_PATH.ptr,
+                st.name.ptr, st.phone.ptr, path_contact_csv(),
                 cast(ulong)res.ver);
         st.name[0] = '\0';
         st.phone[0] = '\0';

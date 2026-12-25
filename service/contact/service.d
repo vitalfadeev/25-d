@@ -4,12 +4,13 @@
 module service.contact.service;
 
 import cimports;
+import sys.paths;
 import service.runtime.service_runtime;
 import service.contact.store;
 
-static ContactStore g_store;
-static ServiceConn[CONTACT_CLIENTS_MAX] g_clients;
-static ServiceHooks g_hooks;
+__gshared ContactStore g_store;
+__gshared ServiceConn[CONTACT_CLIENTS_MAX] g_clients;
+__gshared ServiceHooks g_hooks;
 
 /* ======================== Исходящие кадры ======================== */
 
@@ -244,14 +245,14 @@ extern(C) int main() {
     for (int i = 0; i < CONTACT_CLIENTS_MAX; i++)
         service_conn_init(&g_clients[i]);
 
-    int lsock = service_listen(CONTACT_SOCK_PATH.ptr);
+    int lsock = service_listen(path_contact_sock());
     if (lsock < 0) {
         fprintf(stderr, "[ContactService] не удалось открыть %s\n",
-                CONTACT_SOCK_PATH.ptr);
+                path_contact_sock());
         return 1;
     }
     fprintf(stderr, "[ContactService] слушаю %s, v%lu\n",
-            CONTACT_SOCK_PATH.ptr, cast(ulong)g_store.ver);
+            path_contact_sock(), cast(ulong)g_store.ver);
 
     g_hooks.ctx = null;
     g_hooks.on_frame = &on_frame;
@@ -259,6 +260,6 @@ extern(C) int main() {
     service_run(lsock, g_clients.ptr, CONTACT_CLIENTS_MAX, &g_hooks);
 
     close(lsock);
-    unlink(CONTACT_SOCK_PATH.ptr);
+    unlink(path_contact_sock());
     return 0;
 }

@@ -71,12 +71,12 @@ void send_key_event(ClientSlot* slot, uint32_t codepoint, uint32_t key) {
 
 private int attach_scene(ClientSlot* slot, int nfd) {
     if (nfd < 0) return -1;
-    c_stat_t st;
-    if (fstat(nfd, &st) != 0 || cast(size_t)st.st_size < Scene.sizeof) {
+    long fsz = cb_file_size(nfd);
+    if (fsz < cast(long)Scene.sizeof) {
         close(nfd);
         return -1;
     }
-    void* m = mmap(null, cast(size_t)st.st_size, PROT_READ | PROT_WRITE,
+    void* m = mmap(null, cast(size_t)fsz, PROT_READ | PROT_WRITE,
                    MAP_SHARED, nfd, 0);
     if (cast(void*)m == MAP_FAILED) {
         close(nfd);
@@ -84,27 +84,26 @@ private int attach_scene(ClientSlot* slot, int nfd) {
     }
     Scene* scene = cast(Scene*)m;
     size_t need = calc_scene_size(scene.widget_capacity, scene.string_capacity);
-    if (need < Scene.sizeof || need > cast(size_t)st.st_size) {
-        munmap(m, cast(size_t)st.st_size);
+    if (need < Scene.sizeof || need > cast(size_t)fsz) {
+        munmap(m, cast(size_t)fsz);
         close(nfd);
         return -1;
     }
     detach_scene(slot);
     slot.scene_shm_fd = nfd;
-    slot.scene_shm_size = cast(size_t)st.st_size;
+    slot.scene_shm_size = cast(size_t)fsz;
     slot.scene = scene;
     return 0;
 }
 
 private int attach_image(ClientSlot* slot, int nfd) {
     if (nfd < 0) return -1;
-    c_stat_t st;
-    if (fstat(nfd, &st) != 0 ||
-        cast(size_t)st.st_size < ClientImageBuffer.sizeof) {
+    long fsz = cb_file_size(nfd);
+    if (fsz < cast(long)ClientImageBuffer.sizeof) {
         close(nfd);
         return -1;
     }
-    void* m = mmap(null, cast(size_t)st.st_size, PROT_READ, MAP_SHARED,
+    void* m = mmap(null, cast(size_t)fsz, PROT_READ, MAP_SHARED,
                    nfd, 0);
     if (cast(void*)m == MAP_FAILED) {
         close(nfd);
@@ -115,14 +114,14 @@ private int attach_image(ClientSlot* slot, int nfd) {
     uint32_t h = ib.img_height;
     size_t need = ClientImageBuffer.sizeof + cast(size_t)w * h * 4;
     if (w == 0 || h == 0 || w > 8192 || h > 8192 ||
-        need > cast(size_t)st.st_size) {
-        munmap(m, cast(size_t)st.st_size);
+        need > cast(size_t)fsz) {
+        munmap(m, cast(size_t)fsz);
         close(nfd);
         return -1;
     }
     detach_image(slot);
     slot.img_shm_fd = nfd;
-    slot.img_shm_size = cast(size_t)st.st_size;
+    slot.img_shm_size = cast(size_t)fsz;
     slot.img_buf = ib;
     slot.img_dirty = 1;
     return 0;

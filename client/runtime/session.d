@@ -4,6 +4,7 @@ module client.runtime.session;
 
 import cimports;
 import sys.ipc;
+import sys.paths;
 import client.runtime.types;
 
 int client_connect(Client* cli, const(char)* tag) {
@@ -21,7 +22,8 @@ int client_connect(Client* cli, const(char)* tag) {
     sockaddr_un addr;
     memset(&addr, 0, cast(socklen_t)addr.sizeof);
     addr.sun_family = CB_AF_UNIX;
-    strcpy(addr.sun_path.ptr, SOCK_PATH.ptr);
+    const(char)* sp = path_gui_sock();
+    strncpy(addr.sun_path.ptr, sp, addr.sun_path.length - 1);
     if (cb_connect(cli.sock_fd, cast(sockaddr*)&addr,
                    cast(socklen_t)addr.sizeof) < 0) {
         perror("connect");

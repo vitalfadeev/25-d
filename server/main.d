@@ -1,9 +1,10 @@
-/* server/main.d — точка входа GUI-сервера, SDL/GLES3 и главный цикл. */
+/* server/main.d — точка входа GUI-сервера, SDL/GLES2 и главный цикл. */
 
 module server.main;
 
 import cimports;
 import sys.net;
+import sys.paths;
 import gfx.renderer;
 import ui_core.canvas;
 import ui_widget.types;
@@ -21,9 +22,7 @@ private int setup_window(Server* s, const(char)* fnt_path,
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return -1;
     }
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
-                        cb_SDL_GL_CONTEXT_PROFILE_ES());
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
     SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
@@ -37,7 +36,7 @@ private int setup_window(Server* s, const(char)* fnt_path,
     if (vdrv && strcmp(vdrv, "kmsdrm") == 0)
         wflags |= cb_SDL_WINDOW_FULLSCREEN();
 
-    SDL_Window* win = SDL_CreateWindow("ES3 GUI Server (SDL3)",
+    SDL_Window* win = SDL_CreateWindow("ES2 GUI Server (SDL3)",
                                        win_w, win_h, wflags);
     if (!win) {
         fprintf(stderr, "SDL_CreateWindow: %s\n", SDL_GetError());
@@ -67,27 +66,10 @@ private int setup_window(Server* s, const(char)* fnt_path,
             cast(const(char)*)glGetString(GL_VERSION),
             cast(const(char)*)glGetString(GL_RENDERER));
 
-    UiCaps caps;
-    memset(&caps, 0, UiCaps.sizeof);
-    caps.instancing = 1;
-    caps.has_vao = 1;
-    caps.pDrawInstanced = cast(PFN_DrawInstanced)
-        SDL_GL_GetProcAddress("glDrawArraysInstanced");
-    caps.pDivisor = cast(PFN_AttribDivisor)
-        SDL_GL_GetProcAddress("glVertexAttribDivisor");
-    caps.pGenVAO = cast(PFN_GenVertexArrays)
-        SDL_GL_GetProcAddress("glGenVertexArrays");
-    caps.pBindVAO = cast(PFN_BindVertexArray)
-        SDL_GL_GetProcAddress("glBindVertexArray");
-    caps.pDeleteVAO = cast(PFN_DeleteVertexArrays)
-        SDL_GL_GetProcAddress("glDeleteVertexArrays");
-    fprintf(stderr, "[GuiServer] ES3 core: instancing=%d vaos=%d\n",
-            caps.instancing, caps.has_vao);
-
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    gfx_init(&s.gfx, &caps);
+    gfx_init(&s.gfx);
 
     ServerFontInfo* fi = s.font_info;
     memset(fi, 0, ServerFontInfo.sizeof);
@@ -105,20 +87,101 @@ private int setup_window(Server* s, const(char)* fnt_path,
     return 0;
 }
 
-extern(C) int main(int argc, char** argv) {
+private __gshared pid_t[8] g_children;
+private __gshared int g_child_n;
+
+private void spawn_child(const(char)* path, const(char)* arg0) {
+    if (!path || !path[0]) return;
+    pid_t pid = fork();
+    if (pid == 0) {
+        execl(path, arg0, cast(const(char)*)null);
+        perror("execl");
+        _exit(127);
+    }
+    if (pid > 0 && g_child_n < cast(int)(g_children.length)) {
+        g_children[g_child_n++] = pid;
+        fprintf(stderr, "[GuiServer] spawned %s pid=%d\n", path, cast(int)pid);
+    } else if (pid < 0) {
+        perror("fork");
+    }
+}
+
+private void stop_children() {
+    for (int i = 0; i < g_child_n; i++) {
+        if (g_children[i] > 0) kill(g_children[i], SIGTERM);
+    }
+    for (int i = 0; i < g_child_n; i++) {
+        if (g_children[i] > 0) waitpid(g_children[i], null, 0);
+    }
+    g_child_n = 0;
+}
+
+extern(C) int cb_native_lib_dir(char* buf, size_t cap);
+
+private void maybe_autostart() {
+    const(char)* auto_ = getenv("APP_AUTOSTART");
+    version (Android) {
+        if (!auto_ || !auto_[0]) auto_ = "1";
+    }
+    if (!auto_ || !auto_[0]) return;
+    const(char)* bin = getenv("APP_BIN_DIR");
+    char[320] bindir;
+    bindir[0] = '\0';
+    if (bin && bin[0]) {
+        strncpy(bindir.ptr, bin, bindir.length - 1);
+    } else {
+        version (Android) {
+            cb_native_lib_dir(bindir.ptr, bindir.length);
+        }
+    }
+    char[320] p;
+    const(char)*[3] names = ["contact_service", "phone_service", "app_client2"];
+    const(char)*[3] arg0s = ["contact_service", "phone_service", "app_client2"];
+    for (int i = 0; i < 3; i++) {
+        if (bindir[0]) {
+            snprintf(p.ptr, p.length, "%s/%s", bindir.ptr, names[i]);
+            if (access(p.ptr, 0) != 0) {
+                /* Android extracts executables as lib<name>.so */
+                snprintf(p.ptr, p.length, "%s/lib%s.so", bindir.ptr, names[i]);
+            }
+            spawn_child(p.ptr, arg0s[i]);
+        } else {
+            spawn_child(names[i], arg0s[i]);
+        }
+        if (i < 2) usleep(100000);
+    }
+}
+
+extern(C) int SDL_main(int argc, char** argv) { return gui_main(argc, argv); }
+extern(C) int main(int argc, char** argv) { return gui_main(argc, argv); }
+
+private int gui_main(int argc, char** argv) {
+    paths_init();
     const(char)* fnt_path = (argc > 1) ? argv[1]
                                        : cast(const(char)*)"my_font.fnt";
+    char[320] fnt_buf;
+    fnt_buf[0] = '\0';
+    const(char)* data = path_data_dir();
+    if (argc <= 1 && data && data[0] && !(data[0] == '.' && data[1] == '\0')) {
+        size_t i = 0; while (i + 1 < fnt_buf.length && data[i]) { fnt_buf[i] = data[i]; i++; }
+        if (i > 0 && i + 1 < fnt_buf.length && fnt_buf[i-1] != '/') fnt_buf[i++] = '/';
+        const(char)* leaf = "my_font.fnt"; size_t j = 0;
+        while (i + 1 < fnt_buf.length && leaf[j]) { fnt_buf[i++] = leaf[j++]; }
+        fnt_buf[i] = '\0';
+        if (access(fnt_buf.ptr, 0) == 0) fnt_path = fnt_buf.ptr;
+    }
+    maybe_autostart();
 
     Server s;
     server_init(&s);
 
-    s.lsock = unix_listen(SOCK_PATH.ptr);
+    s.lsock = unix_listen(path_gui_sock());
     if (s.lsock < 0) {
         perror("bind/listen");
         return 1;
     }
 
-    s.font_fd = memfd_create("server_font_metrics",
+    s.font_fd = cb_memfd_create("server_font_metrics",
                              MFD_CLOEXEC | MFD_ALLOW_SEALING);
     if (s.font_fd < 0 ||
         ftruncate(s.font_fd, cast(off_t)ServerFontInfo.sizeof) < 0) {
@@ -139,7 +202,7 @@ extern(C) int main(int argc, char** argv) {
         munmap(cast(void*)s.font_info, ServerFontInfo.sizeof);
         close(s.font_fd);
         close(s.lsock);
-        unlink(SOCK_PATH.ptr);
+        unlink(path_gui_sock());
         return 1;
     }
 
@@ -174,6 +237,11 @@ extern(C) int main(int argc, char** argv) {
                 s.font_info.screen_w = cast(uint32_t)s.win_w;
                 s.font_info.screen_h = cast(uint32_t)s.win_h;
                 server_invalidate_layouts(&s);
+            } else if (ev.type == SDL_EVENT_DID_ENTER_BACKGROUND) {
+                /* При сворачивании просто перестаём крутить активный кадр. */
+            } else if (ev.type == SDL_EVENT_WILL_ENTER_FOREGROUND) {
+                s.need_upload = 1;
+                s.redraw = 1;
             }
             server_handle_sdl_event(&s, &ev, gui_event_type, &lv_animating);
             have_ev = SDL_PollEvent(&ev);
@@ -223,6 +291,6 @@ extern(C) int main(int argc, char** argv) {
     SDL_GL_DestroyContext(glctx);
     SDL_DestroyWindow(win);
     SDL_Quit();
-    unlink(SOCK_PATH.ptr);
+    unlink(path_gui_sock());
     return 0;
 }

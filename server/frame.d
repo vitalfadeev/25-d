@@ -144,6 +144,18 @@ void server_handle_sdl_event(Server* s, SDL_Event* ev, uint32_t gui_event_type,
             int down = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
             server_input_mouse(s, down, fx, fy, ev.button.button);
         }
+    } else if (ev.type == SDL_EVENT_FINGER_DOWN ||
+               ev.type == SDL_EVENT_FINGER_UP ||
+               ev.type == SDL_EVENT_FINGER_MOTION) {
+        if (s.active_slot >= 0 && s.active_slot < MAX_CLIENTS &&
+            s.clients[s.active_slot].active) {
+            float fx = ev.tfinger.x * cast(float)s.win_w;
+            float fy = ev.tfinger.y * cast(float)s.win_h;
+            if (ev.type == SDL_EVENT_FINGER_DOWN)
+                server_input_mouse(s, 1, fx, fy, SDL_BUTTON_LEFT);
+            else if (ev.type == SDL_EVENT_FINGER_UP)
+                server_input_mouse(s, 0, fx, fy, SDL_BUTTON_LEFT);
+        }
     }
     cast(void)lv_animating;
 }

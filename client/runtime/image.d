@@ -13,10 +13,10 @@ private ubyte* image_pixels(ClientImageBuffer* ib) {
 int client_load_png(Client* cli, const(char)* png_path) {
     FILE* fp = fopen(png_path, "rb");
     if (!fp) { perror(png_path); return -1; }
-    png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING.ptr,
+    png_structp png = png_create_read_struct("1.6.43".ptr,
                                               null, null, null);
     png_infop info = png_create_info_struct(png);
-    if (!png || !info || setjmp(png_jmpbuf(png))) {
+    if (!png || !info) {
         fprintf(stderr, "PNG: %s\n", png_path); fclose(fp); return -1;
     }
     png_init_io(png, fp); png_read_info(png, info);
@@ -37,7 +37,7 @@ int client_load_png(Client* cli, const(char)* png_path) {
 
     size_t shm_size = ClientImageBuffer.sizeof
                     + cast(size_t)width * cast(size_t)height * 4;
-    int img_fd = memfd_create("client_image_buffer", MFD_CLOEXEC);
+    int img_fd = cb_memfd_create("client_image_buffer", MFD_CLOEXEC);
     if (img_fd < 0 || ftruncate(img_fd, cast(off_t)shm_size) < 0) {
         perror("memfd image"); fclose(fp); return -1;
     }

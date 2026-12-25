@@ -3,6 +3,7 @@
 module service.contact.store;
 
 import cimports;
+import sys.paths;
 
 struct ContactEntry {
     char[CONTACT_NAME_MAX] name;
@@ -67,21 +68,21 @@ private extern(C) void on_row(int c, void* data) {
     ctx.cur_phone[0] = '\0';
 }
 
-private ContactStore* g_store;
+private __gshared ContactStore* g_store;
 
 int contacts_load(ContactStore* store) {
     g_store = store;
     store.count = 0;
     store.ver = 1;
 
-    FILE* fp = fopen(CONTACT_CSV_PATH.ptr, "rb");
+    FILE* fp = fopen(path_contact_csv(), "rb");
     if (!fp) {
         if (errno == ENOENT) {
             fprintf(stderr, "[ContactService] %s не найден — пустой список\n",
-                    CONTACT_CSV_PATH.ptr);
+                    path_contact_csv());
             return 0;
         }
-        perror(CONTACT_CSV_PATH.ptr);
+        perror(path_contact_csv());
         return -1;
     }
 
@@ -122,14 +123,14 @@ int contacts_load(ContactStore* store) {
         fprintf(stderr, "[ContactService] В CSV больше %d контактов\n",
                 CONTACT_MAX);
     fprintf(stderr, "[ContactService] Загружено контактов: %d из %s\n",
-            store.count, CONTACT_CSV_PATH.ptr);
+            store.count, path_contact_csv());
     return 0;
 }
 
 int contacts_save(const ContactStore* store) {
     char[512] tmp_path;
     snprintf(tmp_path.ptr, tmp_path.length, "%s.tmp.%d",
-             CONTACT_CSV_PATH.ptr, cast(int)getpid());
+             path_contact_csv(), cast(int)getpid());
 
     FILE* fp = fopen(tmp_path.ptr, "wb");
     if (!fp) {
@@ -157,10 +158,10 @@ int contacts_save(const ContactStore* store) {
     if (!ok) {
         unlink(tmp_path.ptr);
         fprintf(stderr, "[ContactService] Ошибка записи %s\n",
-                CONTACT_CSV_PATH.ptr);
+                path_contact_csv());
         return -1;
     }
-    if (rename(tmp_path.ptr, CONTACT_CSV_PATH.ptr) != 0) {
+    if (rename(tmp_path.ptr, path_contact_csv()) != 0) {
         perror("rename contact.csv");
         unlink(tmp_path.ptr);
         return -1;

@@ -28,7 +28,7 @@ CLIENT2_BIN := app_client2
 CLIENT3_BIN := app_client3
 CLIENT4_BIN := app_client4
 
-SYS_SRCS := sys/ipc.d sys/utf8.d sys/net.d
+SYS_SRCS := sys/ipc.d sys/utf8.d sys/net.d sys/paths.d
 CORE_SRCS := ui_core/text.d ui_core/color.d ui_core/canvas.d ui_core/scene.d
 WIDGET_SRCS := ui_widget/style.d ui_widget/types.d ui_widget/rect.d \
                ui_widget/text.d ui_widget/image.d ui_widget/button.d \
@@ -45,7 +45,7 @@ GUI_SERVER_SRCS := $(SERVER_SRCS) $(LAYOUT_SRCS) $(WIDGET_SRCS) $(CORE_SRCS) \
 GUI_SERVER_HEADERS := $(wildcard protocol/*.h) server/socket_poller.h cimports.c
 SOCKET_POLLER_OBJ := server/socket_poller.o
 
-SERVICE_RUNTIME_SRCS := service/runtime/service_runtime.d sys/ipc.d sys/net.d cimports.c
+SERVICE_RUNTIME_SRCS := service/runtime/service_runtime.d sys/ipc.d sys/net.d sys/paths.d cimports.c
 SERVICE_SRCS   := service/contact/service.d service/contact/store.d $(SERVICE_RUNTIME_SRCS)
 PHONE_SRCS     := service/phone/service.d service/phone/state.d $(SERVICE_RUNTIME_SRCS)
 SERVICE_HEADERS := $(wildcard protocol/*.h) cimports.c

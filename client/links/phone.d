@@ -5,6 +5,7 @@ module client.links.phone;
 import cimports;
 import sys.ipc;
 import sys.net;
+import sys.paths;
 
 private void set_err(char* err, size_t err_cap, const(char)* text) {
     if (!err || err_cap == 0) return;
@@ -14,7 +15,7 @@ private void set_err(char* err, size_t err_cap, const(char)* text) {
 
 private int phone_request(uint32_t type, const(void)* payload, uint32_t len,
                           char* err, size_t err_cap) {
-    int fd = unix_connect(PHONE_SOCK_PATH.ptr);
+    int fd = unix_connect(path_phone_sock());
     if (fd < 0) {
         set_err(err, err_cap, cast(const(char)*)"Сервис телефона недоступен");
         return -1;
