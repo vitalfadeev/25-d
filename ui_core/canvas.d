@@ -7,6 +7,8 @@ import cimports;
 import ui_core.text;
 import ui_core.color;
 
+enum int MAX_UI_LISTVIEWS = 8;
+
 struct UIVertex {
     float[2] pos;
     float[2] uv;
@@ -14,6 +16,35 @@ struct UIVertex {
     float[2] rectSize;
     float radius;
     float[4] clip;
+    /* ListView shader metadata: x = list index in batch (-1 = none),
+     * y = row index for text, -1 for panel. */
+    float[2] listview;
+}
+
+struct ListViewGpu {
+    int32_t widget_id;
+    float   x, y, w, h;
+    float   visual_index;
+    float   base_visual;
+    int32_t selected_index;
+    int32_t item_count;
+    int32_t row_first;
+    int32_t row_last;
+}
+
+struct ListViewPalette {
+    uint32_t bg;
+    uint32_t fg;
+    uint32_t selected_fg;
+    uint32_t row_even;
+    uint32_t row_odd;
+    uint32_t plate_border;
+    uint32_t plate_bg;
+    uint32_t gloss_top;
+    uint32_t gloss_bottom;
+    float    row_h;
+    float    corner;
+    float    border;
 }
 
 struct UiCanvas {
@@ -27,6 +58,10 @@ struct UiCanvas {
 
     int clip_enabled;
     float clip_x0, clip_y0, clip_x1, clip_y1;
+
+    ListViewGpu[MAX_UI_LISTVIEWS] listviews;
+    uint listview_count;
+    ListViewPalette listview_palette;
 }
 
 void canvas_init(UiCanvas* u) {
@@ -46,6 +81,15 @@ void canvas_free(UiCanvas* u) {
 void canvas_reset(UiCanvas* u) {
     u.vertex_count = 0;
     u.image_count = 0;
+    u.listview_count = 0;
+}
+
+int canvas_add_listview(UiCanvas* u, const(ListViewGpu)* lv) {
+    if (!u || !lv) return -1;
+    if (u.listview_count >= MAX_UI_LISTVIEWS) return -1;
+    uint idx = u.listview_count++;
+    u.listviews[idx] = *lv;
+    return cast(int)idx;
 }
 
 void ui_set_clip(UiCanvas* u, float x, float y, float w, float h) {
@@ -81,7 +125,8 @@ private void push_vertex(UiCanvas* u, UIVertex v) {
 }
 
 private UIVertex mk_vert(UiCanvas* u, float x, float y, float uu, float v,
-                         uint32_t color, float rw, float rh, float radius) {
+                         uint32_t color, float rw, float rh, float radius,
+                         float lv_list, float lv_row) {
     UIVertex vert;
     vert.pos[0] = x; vert.pos[1] = y;
     vert.uv[0] = uu; vert.uv[1] = v;
@@ -95,22 +140,37 @@ private UIVertex mk_vert(UiCanvas* u, float x, float y, float uu, float v,
         vert.clip[0] = -1.0e9f; vert.clip[1] = -1.0e9f;
         vert.clip[2] =  1.0e9f; vert.clip[3] =  1.0e9f;
     }
+    vert.listview[0] = lv_list;
+    vert.listview[1] = lv_row;
     return vert;
 }
 
 /* 4 угла -> 2 треугольника. uv=-1..1 для SDF-скругления. */
 void pushRect(UiCanvas* u, float x, float y, float w, float h,
               uint32_t color, float radius) {
-    UIVertex q0 = mk_vert(u, x,     y,     -1.0f, -1.0f, color, w, h, radius);
-    UIVertex q1 = mk_vert(u, x + w, y,      1.0f, -1.0f, color, w, h, radius);
-    UIVertex q2 = mk_vert(u, x + w, y + h,  1.0f,  1.0f, color, w, h, radius);
-    UIVertex q3 = mk_vert(u, x,     y + h, -1.0f,  1.0f, color, w, h, radius);
+    UIVertex q0 = mk_vert(u, x,     y,     -1.0f, -1.0f, color, w, h, radius, -1.0f, -1.0f);
+    UIVertex q1 = mk_vert(u, x + w, y,      1.0f, -1.0f, color, w, h, radius, -1.0f, -1.0f);
+    UIVertex q2 = mk_vert(u, x + w, y + h,  1.0f,  1.0f, color, w, h, radius, -1.0f, -1.0f);
+    UIVertex q3 = mk_vert(u, x,     y + h, -1.0f,  1.0f, color, w, h, radius, -1.0f, -1.0f);
     push_vertex(u, q0); push_vertex(u, q1); push_vertex(u, q2);
     push_vertex(u, q0); push_vertex(u, q2); push_vertex(u, q3);
 }
 
-void pushText(UiCanvas* u, const(ServerFontInfo)* fi, const(char)* text,
-              float x, float y, float scale, uint32_t color) {
+/* Один quad фоновой панели ListView (фон, зебра, выделение, блики). */
+void pushListViewPanel(UiCanvas* u, float x, float y, float w, float h,
+                       int list_index) {
+    float lv = cast(float)list_index;
+    UIVertex q0 = mk_vert(u, x,     y,     -1.0f, -1.0f, 0xFFFFFFFFu, w, h, 0.0f, lv, -1.0f);
+    UIVertex q1 = mk_vert(u, x + w, y,      1.0f, -1.0f, 0xFFFFFFFFu, w, h, 0.0f, lv, -1.0f);
+    UIVertex q2 = mk_vert(u, x + w, y + h,  1.0f,  1.0f, 0xFFFFFFFFu, w, h, 0.0f, lv, -1.0f);
+    UIVertex q3 = mk_vert(u, x,     y + h, -1.0f,  1.0f, 0xFFFFFFFFu, w, h, 0.0f, lv, -1.0f);
+    push_vertex(u, q0); push_vertex(u, q1); push_vertex(u, q2);
+    push_vertex(u, q0); push_vertex(u, q2); push_vertex(u, q3);
+}
+
+private void push_text_impl(UiCanvas* u, const(ServerFontInfo)* fi,
+                            const(char)* text, float x, float y, float scale,
+                            uint32_t color, float lv_list, float lv_row) {
     float cursorX = x;
     const(char)* p = text;
     while (*p) {
@@ -122,13 +182,25 @@ void pushText(UiCanvas* u, const(ServerFontInfo)* fi, const(char)* text,
             float y0 = y + m.yoff * scale;
             float x1 = x0 + m.w * scale;
             float y1 = y0 + m.h * scale;
-            UIVertex q0 = mk_vert(u, x0, y0, m.u0, m.v0, color, 0.0f, 0.0f, 0.0f);
-            UIVertex q1 = mk_vert(u, x1, y0, m.u1, m.v0, color, 0.0f, 0.0f, 0.0f);
-            UIVertex q2 = mk_vert(u, x1, y1, m.u1, m.v1, color, 0.0f, 0.0f, 0.0f);
-            UIVertex q3 = mk_vert(u, x0, y1, m.u0, m.v1, color, 0.0f, 0.0f, 0.0f);
+            UIVertex q0 = mk_vert(u, x0, y0, m.u0, m.v0, color, 0.0f, 0.0f, 0.0f, lv_list, lv_row);
+            UIVertex q1 = mk_vert(u, x1, y0, m.u1, m.v0, color, 0.0f, 0.0f, 0.0f, lv_list, lv_row);
+            UIVertex q2 = mk_vert(u, x1, y1, m.u1, m.v1, color, 0.0f, 0.0f, 0.0f, lv_list, lv_row);
+            UIVertex q3 = mk_vert(u, x0, y1, m.u0, m.v1, color, 0.0f, 0.0f, 0.0f, lv_list, lv_row);
             push_vertex(u, q0); push_vertex(u, q1); push_vertex(u, q2);
             push_vertex(u, q0); push_vertex(u, q2); push_vertex(u, q3);
             cursorX += m.xadvance * scale;
         }
     }
+}
+
+void pushText(UiCanvas* u, const(ServerFontInfo)* fi, const(char)* text,
+              float x, float y, float scale, uint32_t color) {
+    push_text_impl(u, fi, text, x, y, scale, color, -1.0f, -1.0f);
+}
+
+void pushListViewText(UiCanvas* u, const(ServerFontInfo)* fi, const(char)* text,
+                      float x, float y, float scale, uint32_t color,
+                      int list_index, int row_index) {
+    push_text_impl(u, fi, text, x, y, scale, color,
+                   cast(float)list_index, cast(float)row_index);
 }

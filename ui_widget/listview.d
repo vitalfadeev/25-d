@@ -11,6 +11,9 @@ import ui_layout.types;
 import ui_widget.types;
 import server.theme;
 
+/* Запас строк сверх видимых, чтобы шейдерный скролл не пересобирал VBO каждый кадр. */
+enum int LV_WINDOW_MARGIN = 4;
+
 /* Геометрия ListView: выбранная строка всегда находится ровно по центру. */
 int32_t listview_center_index(const(ListviewWidget)* lv) {
     if (lv.item_count <= 0) return 0;
@@ -103,6 +106,131 @@ private void listview_expand_visual(UiCanvas* c, const(ServerFontInfo)* fi,
                                     const(ubyte)* strings,
                                     const(ListviewWidget)* lv,
                                     float visual_index) {
+    if (lv.item_count <= 0) visual_index = 0.0f;
+    else {
+        if (visual_index < 0.0f) visual_index = 0.0f;
+        float max_v = cast(float)(lv.item_count - 1);
+        if (visual_index > max_v) visual_index = max_v;
+    }
+
+    float ix = lv.node.x + LV_BORDER;
+    float iy = lv.node.y + LV_BORDER;
+    float iw = lv.node.w - 2.0f * LV_BORDER;
+    float ih = lv.node.h - 2.0f * LV_BORDER;
+    float listview_top = iy;
+    float listview_bottom = iy + ih;
+    float center_top = listview_center_row_top(lv);
+
+    int emit_first = lv.item_count;
+    int emit_last = -1;
+    if (iw > 0.0f && ih > 0.0f && lv.item_count > 0) {
+        float expanded_top = listview_top - cast(float)LV_WINDOW_MARGIN * LV_ROW_H;
+        float expanded_bottom = listview_bottom + cast(float)LV_WINDOW_MARGIN * LV_ROW_H;
+        for (int i = 0; i < lv.item_count; i++) {
+            float ry = center_top + (cast(float)i - visual_index) * LV_ROW_H;
+            if (ry < expanded_bottom && ry + LV_ROW_H > expanded_top) {
+                if (emit_first > i) emit_first = i;
+                emit_last = i;
+            }
+        }
+    }
+
+    ListViewGpu desc;
+    desc.widget_id = lv.node.widget_id;
+    desc.x = lv.node.x;
+    desc.y = lv.node.y;
+    desc.w = lv.node.w;
+    desc.h = lv.node.h;
+    desc.visual_index = visual_index;
+    desc.base_visual = visual_index;
+    desc.selected_index = lv.selected_index;
+    desc.item_count = lv.item_count;
+    desc.row_first = emit_first;
+    desc.row_last = emit_last;
+    int list_idx = canvas_add_listview(c, &desc);
+    if (list_idx < 0) {
+        listview_expand_visual_legacy(c, fi, strings, lv, visual_index);
+        return;
+    }
+
+    pushListViewPanel(c, lv.node.x, lv.node.y, lv.node.w, lv.node.h, list_idx);
+    if (iw <= 0.0f || ih <= 0.0f) return;
+
+    const(char)* text_start = cast(const(char)*)(strings + lv.text_offset);
+    ui_set_clip(c, ix, iy, iw, ih);
+
+    /* Текст строк: цвет/затухание/выделение считает вершинный шейдер. */
+    const(char)* p = text_start;
+    for (int i = 0; i < lv.item_count; i++) {
+        const(char)* item_str = p;
+        while (*p) p++;
+        p++;
+
+        if (i < emit_first || i > emit_last) continue;
+
+        float ry = center_top + (cast(float)i - visual_index) * LV_ROW_H;
+
+        const(char)* left_str = item_str;
+        const(char)* right_str = null;
+        char[256] left_buf;
+        for (const(char)* q = item_str; *q; q++) {
+            if (*q == '\t') {
+                size_t len = cast(size_t)(q - item_str);
+                if (len >= left_buf.length) len = left_buf.length - 1;
+                memcpy(left_buf.ptr, item_str, len);
+                left_buf[len] = '\0';
+                left_str = left_buf.ptr;
+                right_str = q + 1;
+                break;
+            }
+        }
+
+        float line_h = fi.line_height * LV_TEXT_SCALE;
+        float ty = ry + (LV_ROW_H - line_h) * 0.5f;
+
+        char[64] right_buf;
+        const(char)* draw_right = null;
+        float right_w = 0.0f;
+        if (right_str && right_str[0]) {
+            ui_truncate_text(fi, right_str, LV_TEXT_SCALE,
+                             iw - 2.0f * LV_TEXT_PAD,
+                             right_buf.ptr, right_buf.length);
+            if (right_buf[0]) {
+                draw_right = right_buf.ptr;
+                right_w = ui_measure_text(fi, draw_right, LV_TEXT_SCALE);
+            }
+        }
+
+        float left_max_w = iw - 2.0f * LV_TEXT_PAD;
+        if (draw_right) {
+            left_max_w -= right_w + LV_TEXT_PAD;
+            if (left_max_w < 0.0f) left_max_w = 0.0f;
+        }
+
+        char[256] buf;
+        ui_truncate_text(fi, left_str, LV_TEXT_SCALE,
+                         left_max_w, buf.ptr, buf.length);
+        pushListViewText(c, fi, buf.ptr,
+                         ix + LV_TEXT_PAD,
+                         ty,
+                         LV_TEXT_SCALE, 0xFFFFFFFFu, list_idx, i);
+
+        if (draw_right) {
+            pushListViewText(c, fi, draw_right,
+                             ix + iw - LV_TEXT_PAD - right_w,
+                             ty,
+                             LV_TEXT_SCALE, 0xFFFFFFFFu, list_idx, i);
+        }
+    }
+
+    ui_clear_clip(c);
+}
+
+/* Запасной путь для списков сверх MAX_UI_LISTVIEWS: старая CPU-отрисовка. */
+private void listview_expand_visual_legacy(UiCanvas* c, const(ServerFontInfo)* fi,
+                                           const(ubyte)* strings,
+                                           const(ListviewWidget)* lv,
+                                           float visual_index) {
     uint fg, bg, selected_fg, selected_bg, row_even, row_odd;
     theme_listview_colors(lv.style_role, &fg, &bg, &selected_fg, &selected_bg, &row_even, &row_odd);
 
@@ -129,7 +257,6 @@ private void listview_expand_visual(UiCanvas* c, const(ServerFontInfo)* fi,
 
     ui_set_clip(c, ix, iy, iw, ih);
 
-    /* 1) Фоны строк (чередование) */
     const(char)* p = text_start;
     for (int i = 0; i < lv.item_count; i++) {
         while (*p) p++;
@@ -143,7 +270,6 @@ private void listview_expand_visual(UiCanvas* c, const(ServerFontInfo)* fi,
         pushRect(c, ix, ry, iw, LV_ROW_H, row_bg, 0.0f);
     }
 
-    /* 2) Неподвижная плашка выделения ровно по центру */
     {
         float row_r = LV_CORNER - LV_BORDER;
         float bw = 2.0f;
@@ -176,7 +302,6 @@ private void listview_expand_visual(UiCanvas* c, const(ServerFontInfo)* fi,
         }
     }
 
-    /* 3) Текст строк поверх фонов и плашки */
     p = text_start;
     for (int i = 0; i < lv.item_count; i++) {
         const(char)* item_str = p;

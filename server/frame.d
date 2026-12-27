@@ -5,6 +5,7 @@ module server.frame;
 import cimports;
 import ui_core.scene;
 import ui_core.canvas;
+import ui_widget.style;
 import ui_widget.types;
 import gfx.renderer;
 import server.server;
@@ -189,6 +190,53 @@ static void upload_image_texture(ClientSlot* slot) {
     slot.img_dirty = 0;
 }
 
+private int floor_f(float v) {
+    int i = cast(int)v;
+    if (cast(float)i > v) i--;
+    return i;
+}
+
+private int ceil_f(float v) {
+    int i = cast(int)v;
+    if (cast(float)i < v) i++;
+    return i;
+}
+
+/* Проверяет, что заранее выпукленное окно строк покрывает видимую область
+ * при текущем visual_index. Иначе нужна пересборка канваса. */
+private bool listview_window_covers(const(ListViewGpu)* lv) {
+    if (lv.item_count <= 0) return true;
+    float top = lv.y + LV_BORDER;
+    float bottom = lv.y + lv.h - LV_BORDER;
+    if (bottom <= top) return true;
+    float center_top = lv.y + (lv.h - LV_ROW_H) * 0.5f;
+    float min_v = lv.visual_index + (top - center_top) / LV_ROW_H - 1.0f;
+    float max_v = lv.visual_index + (bottom - center_top) / LV_ROW_H;
+    int min_i = floor_f(min_v) + 1;
+    int max_i = ceil_f(max_v) - 1;
+    if (min_i < 0) min_i = 0;
+    if (max_i >= lv.item_count) max_i = lv.item_count - 1;
+    if (min_i > max_i) return true;
+    return lv.row_first <= min_i && lv.row_last >= max_i;
+}
+
+private void sync_listview_scroll(Server* s, const(ListviewScroll)* scrolls,
+                                  uint32_t scroll_count, int* out_rebuild) {
+    for (uint i = 0; i < s.canvas.listview_count; i++) {
+        ListViewGpu* lv = &s.canvas.listviews[i];
+        if (scrolls) {
+            for (uint j = 0; j < scroll_count; j++) {
+                if (scrolls[j].widget_id == lv.widget_id) {
+                    lv.visual_index = scrolls[j].visual_index;
+                    break;
+                }
+            }
+        }
+        if (out_rebuild && !listview_window_covers(lv))
+            *out_rebuild = 1;
+    }
+}
+
 void server_render(Server* s, const(ListviewScroll)* scrolls,
                    uint32_t scroll_count) {
     glViewport(0, 0, s.win_w, s.win_h);
@@ -214,7 +262,11 @@ void server_render(Server* s, const(ListviewScroll)* scrolls,
 
     upload_image_texture(slot);
 
-    if (s.need_upload) {
+    int need_rebuild = 0;
+    if (!s.need_upload)
+        sync_listview_scroll(s, scrolls, scroll_count, &need_rebuild);
+
+    if (s.need_upload || need_rebuild) {
         canvas_reset(&s.canvas);
         if (snap) {
             size_t need_min = calc_scene_size(snap.widget_capacity,
@@ -227,6 +279,7 @@ void server_render(Server* s, const(ListviewScroll)* scrolls,
         s.need_upload = 0;
     }
 
+    theme_listview_palette(&s.canvas.listview_palette);
     gfx_draw(&s.gfx, &s.canvas, cast(uint32_t)s.win_w,
              cast(uint32_t)s.win_h, slot.img_tex);
 }

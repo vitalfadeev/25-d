@@ -10,50 +10,210 @@ import ui_core.canvas;
 /* ======================== Шейдеры GLSL ES 1.00 (GLES2) ======================== */
 /* Одинаково на Android и на десктопе: OpenGL ES 2.0 / GLSL 100. */
 private enum string SHADER_HEADER = "#version 100\nprecision highp float;\n";
-private enum string SHADER_HEADER_FS = "#version 100\nprecision mediump float;\n";
+private enum string SHADER_HEADER_FS =
+    "#version 100\n" ~
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH\n" ~
+    "precision highp float;\n" ~
+    "#else\n" ~
+    "precision mediump float;\n" ~
+    "#endif\n";
 
-private immutable string vs_ui_src = SHADER_HEADER ~ q{
+/* Общая палитра ListView для вершинного и фрагментного шейдеров. */
+private enum string SHADER_LV_PALETTE = q{
+uniform vec4 uLvBg;
+uniform vec4 uLvFg;
+uniform vec4 uLvSelectedFg;
+uniform vec4 uLvRowEven;
+uniform vec4 uLvRowOdd;
+uniform vec4 uLvPlateBorder;
+uniform vec4 uLvPlateBg;
+uniform vec4 uLvGlossTop;
+uniform vec4 uLvGlossBottom;
+uniform vec4 uLvStyle; /* x=row_h, y=corner, z=border */
+};
+
+private immutable string vs_ui_src = SHADER_HEADER ~ SHADER_LV_PALETTE ~ q{
 attribute vec2 aPos;
 attribute vec2 aUV;
 attribute vec4 aColor;
 attribute vec2 aRectSize;
 attribute float aRadius;
 attribute vec4 aClip;
+attribute vec2 aListView; /* x=list index, y=row (-1=panel) */
 uniform vec2 uScreen;
+uniform vec4 uLvRect[8];  /* x,y,w,h */
+uniform vec4 uLvState[8]; /* visual, base_visual, selected, item_count */
 varying vec2 vUV;
 varying vec4 vColor;
 varying vec2 vRectSize;
 varying float vRadius;
 varying vec2 vScreenPos;
 varying vec4 vClip;
+varying float vLvMode;
+varying vec2 vLvOrigin;
+varying vec2 vLvState;
+
+vec4 lv_rect(float id) {
+    if (id < 0.5) return uLvRect[0];
+    if (id < 1.5) return uLvRect[1];
+    if (id < 2.5) return uLvRect[2];
+    if (id < 3.5) return uLvRect[3];
+    if (id < 4.5) return uLvRect[4];
+    if (id < 5.5) return uLvRect[5];
+    if (id < 6.5) return uLvRect[6];
+    return uLvRect[7];
+}
+vec4 lv_state(float id) {
+    if (id < 0.5) return uLvState[0];
+    if (id < 1.5) return uLvState[1];
+    if (id < 2.5) return uLvState[2];
+    if (id < 3.5) return uLvState[3];
+    if (id < 4.5) return uLvState[4];
+    if (id < 5.5) return uLvState[5];
+    if (id < 6.5) return uLvState[6];
+    return uLvState[7];
+}
 void main() {
-    vec2 ndc = (aPos / uScreen) * 2.0 - 1.0;
+    vec2 p = aPos;
+    vec4 col = aColor;
+    vLvMode = 0.0;
+    vLvOrigin = vec2(0.0);
+    vLvState = vec2(0.0);
+    if (aListView.x >= 0.0) {
+        vec4 rect = lv_rect(aListView.x);
+        vec4 st = lv_state(aListView.x);
+        if (aListView.y >= 0.0) {
+            float row_h = uLvStyle.x;
+            float visual = st.x;
+            float base_visual = st.y;
+            p.y += (base_visual - visual) * row_h;
+            float center_top = rect.y + (rect.w - row_h) * 0.5;
+            float center_y = rect.y + rect.w * 0.5;
+            float row_center = center_top + (aListView.y - visual + 0.5) * row_h;
+            float span = rect.w * 0.5;
+            float t = span > 0.0 ? abs(row_center - center_y) / span : 0.0;
+            t = clamp(t, 0.0, 1.0);
+            if (aListView.y == st.z) {
+                col = uLvSelectedFg;
+            } else {
+                col = vec4(mix(uLvFg.rgb, uLvBg.rgb, t), uLvBg.a);
+            }
+        } else {
+            vLvMode = 1.0;
+            vLvOrigin = rect.xy;
+            vLvState = vec2(st.x, st.w);
+        }
+    }
+    vec2 ndc = (p / uScreen) * 2.0 - 1.0;
     gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
     vUV = aUV;
-    vColor = aColor;
+    vColor = col;
     vRectSize = aRectSize;
     vRadius = aRadius;
-    vScreenPos = aPos;
+    vScreenPos = p;
     vClip = aClip;
 }
 };
 
-private immutable string fs_ui_src = SHADER_HEADER_FS ~ q{
+private immutable string fs_ui_src = SHADER_HEADER_FS ~ SHADER_LV_PALETTE ~ q{
 varying vec2 vUV;
 varying vec4 vColor;
 varying vec2 vRectSize;
 varying float vRadius;
 varying vec2 vScreenPos;
 varying vec4 vClip;
+varying float vLvMode;
+varying vec2 vLvOrigin;
+varying vec2 vLvState;
 uniform sampler2D uAtlas;
 float sd_rounded_box(vec2 p, vec2 hs, float r) {
     vec2 q = abs(p) - hs + vec2(r);
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }
+float rounded_coverage(vec2 p, vec2 center, vec2 hs, float r) {
+    float rr = min(r, min(hs.x, hs.y));
+    float d = sd_rounded_box(p - center, hs, rr);
+    return 1.0 - smoothstep(-1.0, 1.0, d);
+}
+vec4 over_premul(vec4 dst, vec4 color, float coverage) {
+    float a = color.a * coverage;
+    return vec4(color.rgb * a + dst.rgb * (1.0 - a),
+                a + dst.a * (1.0 - a));
+}
+vec4 render_listview_panel() {
+    vec2 size = vRectSize;
+    vec2 local = vScreenPos - vLvOrigin;
+    vec2 hs = size * 0.5;
+    float row_h = uLvStyle.x;
+    float border = uLvStyle.z;
+    float cov = rounded_coverage(local, hs, hs, uLvStyle.y);
+    vec4 acc = over_premul(vec4(0.0), uLvBg, cov);
+
+    bool inside = local.x >= border && local.x <= size.x - border &&
+                  local.y >= border && local.y <= size.y - border;
+    if (inside) {
+        float center_top = (size.y - row_h) * 0.5;
+        float visual = vLvState.x;
+        float item_count = vLvState.y;
+        float rowf = floor((local.y - center_top) / row_h + visual);
+        if (rowf >= 0.0 && rowf < item_count) {
+            float parity = mod(rowf, 2.0);
+            vec4 stripe = uLvRowEven;
+            if (parity < 0.5) stripe = uLvRowOdd;
+            acc = over_premul(acc, stripe, 1.0);
+        }
+
+        float row_r = max(uLvStyle.y - border, 0.0);
+        float plate_w = size.x - 2.0 * border;
+        vec2 plate_c = vec2(size.x * 0.5, center_top + row_h * 0.5);
+        cov = rounded_coverage(local, plate_c,
+                               vec2(plate_w * 0.5, row_h * 0.5), row_r);
+        acc = over_premul(acc, uLvPlateBorder, cov);
+
+        float bw = 2.0;
+        float bx = border + bw;
+        float by = center_top + bw;
+        float bwid = plate_w - 2.0 * bw;
+        float bhei = row_h - 2.0 * bw;
+        float br = max(row_r - bw, 0.0);
+        if (bwid > 0.0 && bhei > 0.0) {
+            cov = rounded_coverage(local,
+                                   vec2(bx + bwid * 0.5, by + bhei * 0.5),
+                                   vec2(bwid * 0.5, bhei * 0.5), br);
+            acc = over_premul(acc, uLvPlateBg, cov);
+
+            float hl_pad = 2.0;
+            float hl_r = max(br - hl_pad, 0.0);
+            float hl_w = bwid - 2.0 * hl_pad;
+            float hl_h = bhei * 0.48;
+            if (hl_w > 0.0 && hl_h > 0.0) {
+                cov = rounded_coverage(local,
+                                       vec2(bx + hl_pad + hl_w * 0.5,
+                                            by + hl_pad + hl_h * 0.5),
+                                       vec2(hl_w * 0.5, hl_h * 0.5), hl_r);
+                acc = over_premul(acc, uLvGlossTop, cov);
+            }
+            float hl2_h = bhei * 0.22;
+            if (hl_w > 0.0 && hl2_h > 0.0) {
+                cov = rounded_coverage(local,
+                                       vec2(bx + hl_pad + hl_w * 0.5,
+                                            by + bhei - hl2_h - hl_pad + hl2_h * 0.5),
+                                       vec2(hl_w * 0.5, hl2_h * 0.5), hl_r);
+                acc = over_premul(acc, uLvGlossBottom, cov);
+            }
+        }
+    }
+    if (acc.a > 0.0) return vec4(acc.rgb / acc.a, acc.a);
+    return vec4(0.0);
+}
 void main() {
     if (vScreenPos.x < vClip.x || vScreenPos.x > vClip.z ||
         vScreenPos.y < vClip.y || vScreenPos.y > vClip.w) {
         discard;
+    }
+    if (vLvMode > 0.5) {
+        gl_FragColor = render_listview_panel();
+        return;
     }
     if (vRectSize.x <= 0.0 && vRectSize.y <= 0.0) {
         float a = texture2D(uAtlas, vUV).a;
@@ -141,6 +301,10 @@ struct GfxRenderer {
     GLuint prog_ui, prog_img;
     GLint  uUiScreen, uUiAtlas, uImgScreen;
 
+    GLint uLvRect, uLvState, uLvStyle;
+    GLint uLvBg, uLvFg, uLvSelectedFg, uLvRowEven, uLvRowOdd;
+    GLint uLvPlateBorder, uLvPlateBg, uLvGlossTop, uLvGlossBottom;
+
     GLuint vbo_ui;
     size_t ui_cap;
     GLuint tex_atlas;
@@ -150,14 +314,15 @@ struct GfxRenderer {
 void gfx_init(GfxRenderer* g) {
     memset(g, 0, GfxRenderer.sizeof);
 
-    AttribBinding[6] b_ui;
+    AttribBinding[7] b_ui;
     b_ui[0].name = "aPos";      b_ui[0].loc = 0;
     b_ui[1].name = "aUV";       b_ui[1].loc = 1;
     b_ui[2].name = "aColor";    b_ui[2].loc = 2;
     b_ui[3].name = "aRectSize"; b_ui[3].loc = 3;
     b_ui[4].name = "aRadius";   b_ui[4].loc = 4;
     b_ui[5].name = "aClip";     b_ui[5].loc = 5;
-    g.prog_ui = create_program(vs_ui_src.ptr, fs_ui_src.ptr, b_ui.ptr, 6);
+    b_ui[6].name = "aListView"; b_ui[6].loc = 6;
+    g.prog_ui = create_program(vs_ui_src.ptr, fs_ui_src.ptr, b_ui.ptr, 7);
 
     AttribBinding[2] b_img;
     b_img[0].name = "aQuadPos"; b_img[0].loc = 0;
@@ -167,6 +332,19 @@ void gfx_init(GfxRenderer* g) {
     g.uUiScreen  = glGetUniformLocation(g.prog_ui, "uScreen");
     g.uUiAtlas   = glGetUniformLocation(g.prog_ui, "uAtlas");
     g.uImgScreen = glGetUniformLocation(g.prog_img, "uImgScreen");
+
+    g.uLvRect  = glGetUniformLocation(g.prog_ui, "uLvRect[0]");
+    g.uLvState = glGetUniformLocation(g.prog_ui, "uLvState[0]");
+    g.uLvStyle = glGetUniformLocation(g.prog_ui, "uLvStyle");
+    g.uLvBg = glGetUniformLocation(g.prog_ui, "uLvBg");
+    g.uLvFg = glGetUniformLocation(g.prog_ui, "uLvFg");
+    g.uLvSelectedFg = glGetUniformLocation(g.prog_ui, "uLvSelectedFg");
+    g.uLvRowEven = glGetUniformLocation(g.prog_ui, "uLvRowEven");
+    g.uLvRowOdd = glGetUniformLocation(g.prog_ui, "uLvRowOdd");
+    g.uLvPlateBorder = glGetUniformLocation(g.prog_ui, "uLvPlateBorder");
+    g.uLvPlateBg = glGetUniformLocation(g.prog_ui, "uLvPlateBg");
+    g.uLvGlossTop = glGetUniformLocation(g.prog_ui, "uLvGlossTop");
+    g.uLvGlossBottom = glGetUniformLocation(g.prog_ui, "uLvGlossBottom");
 
     glGenBuffers(1, &g.vbo_ui);
     glBindBuffer(GL_ARRAY_BUFFER, g.vbo_ui);
@@ -187,6 +365,8 @@ void gfx_init(GfxRenderer* g) {
     glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, stride, cast(const(void)*)UIVertex.radius.offsetof);
     glEnableVertexAttribArray(5);
     glVertexAttribPointer(5, 4, GL_FLOAT, GL_FALSE, stride, cast(const(void)*)UIVertex.clip.offsetof);
+    glEnableVertexAttribArray(6);
+    glVertexAttribPointer(6, 2, GL_FLOAT, GL_FALSE, stride, cast(const(void)*)UIVertex.listview.offsetof);
 
     glGenTextures(1, &g.tex_atlas);
     glBindTexture(GL_TEXTURE_2D, g.tex_atlas);
@@ -229,6 +409,49 @@ void gfx_upload(GfxRenderer* g, const(UiCanvas)* c) {
     }
 }
 
+private void set_rgba_uniform(GLint loc, uint32_t color) {
+    glUniform4f(loc,
+                cast(float)((color >> 24) & 0xFF) / 255.0f,
+                cast(float)((color >> 16) & 0xFF) / 255.0f,
+                cast(float)((color >> 8) & 0xFF) / 255.0f,
+                cast(float)(color & 0xFF) / 255.0f);
+}
+
+private void upload_listview_uniforms(GfxRenderer* g, const(UiCanvas)* c) {
+    if (c.listview_count == 0) return;
+    float[MAX_UI_LISTVIEWS * 4] rects;
+    float[MAX_UI_LISTVIEWS * 4] states;
+    memset(rects.ptr, 0, rects.sizeof);
+    memset(states.ptr, 0, states.sizeof);
+    uint n = c.listview_count;
+    if (n > MAX_UI_LISTVIEWS) n = MAX_UI_LISTVIEWS;
+    for (uint i = 0; i < n; i++) {
+        const(ListViewGpu)* lv = &c.listviews[i];
+        rects[i * 4 + 0] = lv.x;
+        rects[i * 4 + 1] = lv.y;
+        rects[i * 4 + 2] = lv.w;
+        rects[i * 4 + 3] = lv.h;
+        states[i * 4 + 0] = lv.visual_index;
+        states[i * 4 + 1] = lv.base_visual;
+        states[i * 4 + 2] = cast(float)lv.selected_index;
+        states[i * 4 + 3] = cast(float)lv.item_count;
+    }
+    glUniform4fv(g.uLvRect, MAX_UI_LISTVIEWS, rects.ptr);
+    glUniform4fv(g.uLvState, MAX_UI_LISTVIEWS, states.ptr);
+
+    const(ListViewPalette)* p = &c.listview_palette;
+    glUniform4f(g.uLvStyle, p.row_h, p.corner, p.border, 0.0f);
+    set_rgba_uniform(g.uLvBg, p.bg);
+    set_rgba_uniform(g.uLvFg, p.fg);
+    set_rgba_uniform(g.uLvSelectedFg, p.selected_fg);
+    set_rgba_uniform(g.uLvRowEven, p.row_even);
+    set_rgba_uniform(g.uLvRowOdd, p.row_odd);
+    set_rgba_uniform(g.uLvPlateBorder, p.plate_border);
+    set_rgba_uniform(g.uLvPlateBg, p.plate_bg);
+    set_rgba_uniform(g.uLvGlossTop, p.gloss_top);
+    set_rgba_uniform(g.uLvGlossBottom, p.gloss_bottom);
+}
+
 void gfx_draw(GfxRenderer* g, const(UiCanvas)* c,
               uint32_t screen_w, uint32_t screen_h, GLuint img_tex) {
     glEnable(GL_BLEND);
@@ -240,6 +463,7 @@ void gfx_draw(GfxRenderer* g, const(UiCanvas)* c,
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, g.tex_atlas);
         glUniform1i(g.uUiAtlas, 0);
+        upload_listview_uniforms(g, c);
         glBindBuffer(GL_ARRAY_BUFFER, g.vbo_ui);
         glDrawArrays(GL_TRIANGLES, 0, cast(GLsizei)c.vertex_count);
     }

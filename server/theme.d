@@ -3,6 +3,9 @@
 module server.theme;
 
 import cimports;
+import ui_core.canvas;
+import ui_core.color;
+import ui_widget.style;
 
 /* Глобальная тема сервера. Клиенты не передают цвета, только роли. */
 __gshared ColorTheme g_theme = {
@@ -98,6 +101,23 @@ void theme_listview_colors(uint role, uint* fg, uint* bg,
     *selected_bg = t.list_selected_bg;
     *row_even = t.list_row_even;
     *row_odd = t.list_row_odd;
+}
+
+void theme_listview_palette(ListViewPalette* p) {
+    if (!p) return;
+    const(ColorTheme)* t = &g_theme;
+    p.bg = t.list_bg;
+    p.fg = t.list_fg;
+    p.selected_fg = t.list_selected_fg;
+    p.row_even = t.list_row_even;
+    p.row_odd = t.list_row_odd;
+    p.plate_border = darken_rgba(t.list_fg, 2, 3);
+    p.plate_bg = darken_rgba(t.list_selected_bg, 4, 9);
+    p.gloss_top = 0xFFFFFF19u;
+    p.gloss_bottom = 0xFFFFFF09u;
+    p.row_h = LV_ROW_H;
+    p.corner = LV_CORNER;
+    p.border = LV_BORDER;
 }
 
 uint theme_surface_color(uint role) {

@@ -267,7 +267,6 @@ private int gui_main(int argc, char** argv) {
             if (server_update_listview_scroll(
                     &s.clients[s.active_slot], dt, scrolls.ptr,
                     MAX_LV_SCROLL, &scroll_count, &any_anim)) {
-                s.need_upload = 1;
                 s.redraw = 1;
             }
         }
