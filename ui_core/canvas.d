@@ -1,5 +1,5 @@
-/* ui_core/canvas.d — независимый от GL слой эмиссии вершин и картинок.
- * Пишет UIVertex/ImageWidget в scratch-буфер; gfx/renderer их загружает. */
+/* ui_core/canvas.d — независимый от GL слой эмиссии вершин.
+ * Пишет UIVertex в scratch-буфер; gfx/renderer их загружает. */
 
 module ui_core.canvas;
 
@@ -14,6 +14,8 @@ enum int BUTTON_ROLE_COUNT = 4;
 enum int UI_META_TYPE_NONE = 0;
 enum int UI_META_TYPE_LISTVIEW = 1;
 enum int UI_META_TYPE_BUTTON = 2;
+enum int UI_META_TYPE_TEXTLINE = 3;
+enum int UI_META_TYPE_IMAGE = 4;
 
 struct UIVertex {
     float[2] pos;
@@ -65,14 +67,19 @@ struct ButtonPalette {
     uint32_t[BUTTON_ROLE_COUNT] outer;
 }
 
+struct TextlinePalette {
+    uint32_t fg;
+    uint32_t bg;
+    uint32_t border;
+    uint32_t border_focus;
+    float    border_width;
+    float    corner;
+}
+
 struct UiCanvas {
     UIVertex* vertices;
     uint vertex_count;
     uint vertex_cap;
-
-    ImageWidget* images;
-    uint image_count;
-    uint image_cap;
 
     int clip_enabled;
     float clip_x0, clip_y0, clip_x1, clip_y1;
@@ -84,25 +91,23 @@ struct UiCanvas {
     ButtonGpu[MAX_UI_BUTTONS] buttons;
     uint button_count;
     ButtonPalette button_palette;
+
+    TextlinePalette textline_palette;
 }
 
 void canvas_init(UiCanvas* u) {
     memset(u, 0, UiCanvas.sizeof);
     u.vertex_cap = 4096;
     u.vertices = cast(UIVertex*)malloc(u.vertex_cap * UIVertex.sizeof);
-    u.image_cap = 8;
-    u.images = cast(ImageWidget*)malloc(u.image_cap * ImageWidget.sizeof);
 }
 
 void canvas_free(UiCanvas* u) {
     if (u.vertices) free(u.vertices);
-    if (u.images) free(u.images);
     memset(u, 0, UiCanvas.sizeof);
 }
 
 void canvas_reset(UiCanvas* u) {
     u.vertex_count = 0;
-    u.image_count = 0;
     u.listview_count = 0;
     u.button_count = 0;
 }
@@ -135,15 +140,6 @@ void ui_set_clip(UiCanvas* u, float x, float y, float w, float h) {
 
 void ui_clear_clip(UiCanvas* u) {
     if (u) u.clip_enabled = 0;
-}
-
-void ui_push_image(UiCanvas* u, const(ImageWidget)* img) {
-    if (u.image_count >= u.image_cap) {
-        u.image_cap = u.image_cap ? u.image_cap * 2 : 4;
-        u.images = cast(ImageWidget*)realloc(u.images,
-                                             u.image_cap * ImageWidget.sizeof);
-    }
-    u.images[u.image_count++] = *img;
 }
 
 private void push_vertex(UiCanvas* u, UIVertex v) {
@@ -219,6 +215,36 @@ void pushButtonPanel(UiCanvas* u, float x, float y, float w, float h,
                           UI_META_TYPE_BUTTON, button_index, -1);
     UIVertex q3 = mk_vert(u, x,     y + h, -1.0f,  1.0f, 0xFFFFFFFFu, w, h, 0.0f,
                           UI_META_TYPE_BUTTON, button_index, -1);
+    push_vertex(u, q0); push_vertex(u, q1); push_vertex(u, q2);
+    push_vertex(u, q0); push_vertex(u, q2); push_vertex(u, q3);
+}
+
+/* Один quad панели Textline (внешняя обводка и фон поля).
+ * meta.y = focused (0/1), meta.z = -1 (панель, а не текст/каретка). */
+void pushTextlinePanel(UiCanvas* u, float x, float y, float w, float h,
+                       int focused) {
+    UIVertex q0 = mk_vert(u, x,     y,     -1.0f, -1.0f, 0xFFFFFFFFu, w, h, 0.0f,
+                          UI_META_TYPE_TEXTLINE, focused, -1);
+    UIVertex q1 = mk_vert(u, x + w, y,      1.0f, -1.0f, 0xFFFFFFFFu, w, h, 0.0f,
+                          UI_META_TYPE_TEXTLINE, focused, -1);
+    UIVertex q2 = mk_vert(u, x + w, y + h,  1.0f,  1.0f, 0xFFFFFFFFu, w, h, 0.0f,
+                          UI_META_TYPE_TEXTLINE, focused, -1);
+    UIVertex q3 = mk_vert(u, x,     y + h, -1.0f,  1.0f, 0xFFFFFFFFu, w, h, 0.0f,
+                          UI_META_TYPE_TEXTLINE, focused, -1);
+    push_vertex(u, q0); push_vertex(u, q1); push_vertex(u, q2);
+    push_vertex(u, q0); push_vertex(u, q2); push_vertex(u, q3);
+}
+
+/* Quad изображения: тот же prog_ui, отдельный сэмплер uImage. */
+void pushImage(UiCanvas* u, float x, float y, float w, float h) {
+    UIVertex q0 = mk_vert(u, x,     y,     0.0f, 0.0f, 0xFFFFFFFFu,
+                          0.0f, 0.0f, 0.0f, UI_META_TYPE_IMAGE, 0, 0);
+    UIVertex q1 = mk_vert(u, x + w, y,     1.0f, 0.0f, 0xFFFFFFFFu,
+                          0.0f, 0.0f, 0.0f, UI_META_TYPE_IMAGE, 0, 0);
+    UIVertex q2 = mk_vert(u, x + w, y + h, 1.0f, 1.0f, 0xFFFFFFFFu,
+                          0.0f, 0.0f, 0.0f, UI_META_TYPE_IMAGE, 0, 0);
+    UIVertex q3 = mk_vert(u, x,     y + h, 0.0f, 1.0f, 0xFFFFFFFFu,
+                          0.0f, 0.0f, 0.0f, UI_META_TYPE_IMAGE, 0, 0);
     push_vertex(u, q0); push_vertex(u, q1); push_vertex(u, q2);
     push_vertex(u, q0); push_vertex(u, q2); push_vertex(u, q3);
 }

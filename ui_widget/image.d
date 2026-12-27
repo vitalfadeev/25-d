@@ -27,7 +27,5 @@ void image_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
     cast(void)fi; cast(void)strings; cast(void)string_used;
     cast(void)scrolls; cast(void)scroll_count;
     if (w.size < ImageWidgetNode.sizeof) return;
-    ImageWidget img;
-    img.x = w.x; img.y = w.y; img.w = w.w; img.h = w.h;
-    ui_push_image(c, &img);
+    pushImage(c, w.x, w.y, w.w, w.h);
 }

@@ -281,6 +281,7 @@ void server_render(Server* s, const(ListviewScroll)* scrolls,
 
     theme_listview_palette(&s.canvas.listview_palette);
     theme_button_palette(&s.canvas.button_palette);
+    theme_textline_palette(&s.canvas.textline_palette);
     gfx_draw(&s.gfx, &s.canvas, cast(uint32_t)s.win_w,
              cast(uint32_t)s.win_h, slot.img_tex);
 }

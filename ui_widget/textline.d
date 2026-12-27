@@ -45,12 +45,13 @@ void textline_widget_expand(UiCanvas* c, const(ServerFontInfo)* fi,
 
     uint fg, bg, border, border_focus;
     theme_input_colors(t.style_role, &fg, &bg, &border, &border_focus);
+    cast(void)bg; cast(void)border; cast(void)border_focus;
 
-    uint border_col = t.focused ? border_focus : border;
-    pushRect(c, w.x - TL_BORDER, w.y - TL_BORDER,
-             w.w + 2.0f * TL_BORDER, w.h + 2.0f * TL_BORDER,
-             border_col, TL_CORNER);
-    pushRect(c, w.x, w.y, w.w, w.h, bg, TL_CORNER);
+    float ox = w.x - TL_BORDER;
+    float oy = w.y - TL_BORDER;
+    float ow = w.w + 2.0f * TL_BORDER;
+    float oh = w.h + 2.0f * TL_BORDER;
+    pushTextlinePanel(c, ox, oy, ow, oh, t.focused ? 1 : 0);
 
     const(char)* text = cast(const(char)*)"";
     if (t.text_length > 0)

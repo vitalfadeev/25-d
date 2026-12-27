@@ -38,8 +38,17 @@ uniform vec4 uBtnBg[4];
 uniform vec4 uBtnOuter[4];
 };
 
+/* Палитра Textline: цвета выбираются в VS, геометрия рамки — в FS. */
+private enum string SHADER_TL_PALETTE = q{
+uniform vec4 uTlBg;
+uniform vec4 uTlBorder;
+uniform vec4 uTlBorderFocus;
+uniform vec4 uTlStyle; /* x=border_width, y=corner */
+};
+
 private immutable string vs_ui_src = SHADER_HEADER ~ SHADER_LV_PALETTE ~
-                                    SHADER_BTN_PALETTE ~ q{
+                                    SHADER_BTN_PALETTE ~
+                                    SHADER_TL_PALETTE ~ q{
 attribute vec2 aPos;
 attribute vec2 aUV;
 attribute vec4 aColor;
@@ -61,7 +70,7 @@ varying vec4 vClip;
 varying float vPanelMode;
 varying vec2 vPanelOrigin;
 varying vec2 vPanelParam;
-varying vec4 vBtnOuter;
+varying vec4 vPanelEdge;
 
 vec4 lv_rect(float id) {
     if (id < 0.5) return uLvRect[0];
@@ -121,8 +130,16 @@ void main() {
     vPanelMode = 0.0;
     vPanelOrigin = vec2(0.0);
     vPanelParam = vec2(0.0);
-    vBtnOuter = vec4(0.0);
-    if (aMeta.x > 1.5) {
+    vPanelEdge = vec4(0.0);
+    if (aMeta.x > 3.5) {
+        vPanelMode = 4.0;
+    } else if (aMeta.x > 2.5) {
+        if (aMeta.z < -0.5) {
+            vPanelMode = 3.0;
+            col = uTlBg;
+            vPanelEdge = aMeta.y > 0.5 ? uTlBorderFocus : uTlBorder;
+        }
+    } else if (aMeta.x > 1.5) {
         if (aMeta.z < -0.5) {
             vec4 rect = btn_rect(aMeta.y);
             vec4 st = btn_state(aMeta.y);
@@ -131,7 +148,7 @@ void main() {
             vPanelOrigin = rect.xy;
             vPanelParam = vec2(st.y, st.z);
             col = btn_bg(role);
-            vBtnOuter = btn_outer(role);
+            vPanelEdge = btn_outer(role);
         }
     } else if (aMeta.x > 0.5) {
         vec4 rect = lv_rect(aMeta.y);
@@ -169,7 +186,8 @@ void main() {
 }
 };
 
-private immutable string fs_ui_src = SHADER_HEADER_FS ~ SHADER_LV_PALETTE ~ q{
+private immutable string fs_ui_src = SHADER_HEADER_FS ~ SHADER_LV_PALETTE ~
+                                     SHADER_TL_PALETTE ~ q{
 varying vec2 vUV;
 varying vec4 vColor;
 varying vec2 vRectSize;
@@ -179,8 +197,9 @@ varying vec4 vClip;
 varying float vPanelMode;
 varying vec2 vPanelOrigin;
 varying vec2 vPanelParam;
-varying vec4 vBtnOuter;
+varying vec4 vPanelEdge;
 uniform sampler2D uAtlas;
+uniform sampler2D uImage;
 float sd_rounded_box(vec2 p, vec2 hs, float r) {
     vec2 q = abs(p) - hs + vec2(r);
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
@@ -267,7 +286,7 @@ vec4 render_button_panel() {
     vec2 hs = size * 0.5;
     float radius = min(hs.x, hs.y);
 
-    vec4 acc = over_premul(vec4(0.0), vBtnOuter,
+    vec4 acc = over_premul(vec4(0.0), vPanelEdge,
                            rounded_coverage(local, hs, hs, radius));
 
     float ix = 2.0;
@@ -321,10 +340,38 @@ vec4 render_button_panel() {
     if (acc.a > 0.0) return vec4(acc.rgb / acc.a, acc.a);
     return vec4(0.0);
 }
+vec4 render_textline_panel() {
+    vec2 size = vRectSize;
+    vec2 local = (vUV * 0.5 + 0.5) * size;
+    vec2 hs = size * 0.5;
+    float border = uTlStyle.x;
+    float corner = uTlStyle.y;
+
+    vec4 acc = over_premul(vec4(0.0), vPanelEdge,
+                           rounded_coverage(local, hs, hs, corner));
+    float iw = size.x - 2.0 * border;
+    float ih = size.y - 2.0 * border;
+    if (iw > 0.0 && ih > 0.0) {
+        float cov = rounded_coverage(local,
+                                     vec2(border + iw * 0.5, border + ih * 0.5),
+                                     vec2(iw * 0.5, ih * 0.5), corner);
+        acc = over_premul(acc, vColor, cov);
+    }
+    if (acc.a > 0.0) return vec4(acc.rgb / acc.a, acc.a);
+    return vec4(0.0);
+}
 void main() {
     if (vScreenPos.x < vClip.x || vScreenPos.x > vClip.z ||
         vScreenPos.y < vClip.y || vScreenPos.y > vClip.w) {
         discard;
+    }
+    if (vPanelMode > 3.5) {
+        gl_FragColor = texture2D(uImage, vUV) * vColor;
+        return;
+    }
+    if (vPanelMode > 2.5) {
+        gl_FragColor = render_textline_panel();
+        return;
     }
     if (vPanelMode > 1.5) {
         gl_FragColor = render_button_panel();
@@ -348,28 +395,6 @@ void main() {
     gl_FragColor = vec4(vColor.rgb, vColor.a * fill);
 }
 };
-
-private immutable string vs_img_src = SHADER_HEADER ~ q{
-attribute vec2 aQuadPos;
-attribute vec4 aRect;
-uniform vec2 uScreen;
-varying vec2 vUV;
-void main() {
-    vec2 px = aRect.xy + aQuadPos * aRect.zw;
-    vec2 ndc = (px / uScreen) * 2.0 - 1.0;
-    gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
-    vUV = aQuadPos;
-}
-};
-
-private immutable string fs_img_src = SHADER_HEADER_FS ~ q{
-varying vec2 vUV;
-uniform sampler2D uImage;
-void main() { gl_FragColor = texture2D(uImage, vUV); }
-};
-
-__gshared immutable float[] quad_pos = [0.0f,0.0f, 1.0f,0.0f,
-                                        0.0f,1.0f, 1.0f,1.0f];
 
 /* ======================== Шейдерные хелперы ======================== */
 
@@ -417,13 +442,14 @@ private GLuint create_program(const(char)* vs, const(char)* fs,
 /* ======================== Renderer ======================== */
 
 struct GfxRenderer {
-    GLuint prog_ui, prog_img;
-    GLint  uUiScreen, uUiAtlas, uImgScreen;
+    GLuint prog_ui;
+    GLint  uUiScreen, uUiAtlas, uUiImage;
 
     GLint uLvRect, uLvState, uLvStyle;
     GLint uLvBg, uLvFg, uLvSelectedFg, uLvRowEven, uLvRowOdd;
     GLint uLvPlateBorder, uLvPlateBg, uLvGlossTop, uLvGlossBottom;
     GLint uBtnRect, uBtnState, uBtnBg, uBtnOuter;
+    GLint uTlStyle, uTlBg, uTlBorder, uTlBorderFocus;
 
     GLuint vbo_ui;
     size_t ui_cap;
@@ -444,14 +470,9 @@ void gfx_init(GfxRenderer* g) {
     b_ui[6].name = "aMeta";     b_ui[6].loc = 6;
     g.prog_ui = create_program(vs_ui_src.ptr, fs_ui_src.ptr, b_ui.ptr, 7);
 
-    AttribBinding[2] b_img;
-    b_img[0].name = "aQuadPos"; b_img[0].loc = 0;
-    b_img[1].name = "aRect";    b_img[1].loc = 1;
-    g.prog_img = create_program(vs_img_src.ptr, fs_img_src.ptr, b_img.ptr, 2);
-
     g.uUiScreen  = glGetUniformLocation(g.prog_ui, "uScreen");
     g.uUiAtlas   = glGetUniformLocation(g.prog_ui, "uAtlas");
-    g.uImgScreen = glGetUniformLocation(g.prog_img, "uImgScreen");
+    g.uUiImage   = glGetUniformLocation(g.prog_ui, "uImage");
 
     g.uLvRect  = glGetUniformLocation(g.prog_ui, "uLvRect[0]");
     g.uLvState = glGetUniformLocation(g.prog_ui, "uLvState[0]");
@@ -470,6 +491,11 @@ void gfx_init(GfxRenderer* g) {
     g.uBtnState = glGetUniformLocation(g.prog_ui, "uBtnState[0]");
     g.uBtnBg    = glGetUniformLocation(g.prog_ui, "uBtnBg[0]");
     g.uBtnOuter = glGetUniformLocation(g.prog_ui, "uBtnOuter[0]");
+
+    g.uTlStyle = glGetUniformLocation(g.prog_ui, "uTlStyle");
+    g.uTlBg    = glGetUniformLocation(g.prog_ui, "uTlBg");
+    g.uTlBorder = glGetUniformLocation(g.prog_ui, "uTlBorder");
+    g.uTlBorderFocus = glGetUniformLocation(g.prog_ui, "uTlBorderFocus");
 
     glGenBuffers(1, &g.vbo_ui);
     glBindBuffer(GL_ARRAY_BUFFER, g.vbo_ui);
@@ -616,6 +642,14 @@ private void upload_button_uniforms(GfxRenderer* g, const(UiCanvas)* c) {
     glUniform4fv(g.uBtnOuter, BUTTON_ROLE_COUNT, outer.ptr);
 }
 
+private void upload_textline_uniforms(GfxRenderer* g, const(UiCanvas)* c) {
+    const(TextlinePalette)* p = &c.textline_palette;
+    glUniform4f(g.uTlStyle, p.border_width, p.corner, 0.0f, 0.0f);
+    set_rgba_uniform(g.uTlBg, p.bg);
+    set_rgba_uniform(g.uTlBorder, p.border);
+    set_rgba_uniform(g.uTlBorderFocus, p.border_focus);
+}
+
 void gfx_draw(GfxRenderer* g, const(UiCanvas)* c,
               uint32_t screen_w, uint32_t screen_h, GLuint img_tex) {
     glEnable(GL_BLEND);
@@ -627,26 +661,15 @@ void gfx_draw(GfxRenderer* g, const(UiCanvas)* c,
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, g.tex_atlas);
         glUniform1i(g.uUiAtlas, 0);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, img_tex ? img_tex : g.white_tex);
+        glUniform1i(g.uUiImage, 1);
+        glActiveTexture(GL_TEXTURE0);
         upload_listview_uniforms(g, c);
         upload_button_uniforms(g, c);
+        upload_textline_uniforms(g, c);
         glBindBuffer(GL_ARRAY_BUFFER, g.vbo_ui);
         glDrawArrays(GL_TRIANGLES, 0, cast(GLsizei)c.vertex_count);
-    }
-
-    if (c.image_count > 0) {
-        glUseProgram(g.prog_img);
-        glUniform2f(g.uImgScreen, cast(float)screen_w, cast(float)screen_h);
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, img_tex ? img_tex : g.white_tex);
-        glUniform1i(g.uImgScreen, 0);
-        for (uint i = 0; i < c.image_count; i++) {
-            const(ImageWidget)* img = &c.images[i];
-            glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 8,
-                                   quad_pos.ptr);
-            glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, 0,
-                                   img);
-            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-        }
     }
 
     glDisable(GL_BLEND);

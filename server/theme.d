@@ -112,6 +112,18 @@ void theme_input_colors(uint role, uint* fg, uint* bg, uint* border, uint* borde
     *border_focus = t.input_border_focus;
 }
 
+void theme_textline_palette(TextlinePalette* p) {
+    if (!p) return;
+    uint fg, bg, border, border_focus;
+    theme_input_colors(THEME_ROLE_INPUT, &fg, &bg, &border, &border_focus);
+    p.fg = fg;
+    p.bg = bg;
+    p.border = border;
+    p.border_focus = border_focus;
+    p.border_width = TL_BORDER;
+    p.corner = TL_CORNER;
+}
+
 void theme_listview_colors(uint role, uint* fg, uint* bg,
                            uint* selected_fg, uint* selected_bg,
                            uint* row_even, uint* row_odd) {
