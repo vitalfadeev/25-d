@@ -81,6 +81,28 @@ void theme_button_colors(uint role, uint* fg, uint* bg) {
     }
 }
 
+int theme_button_role_slot(uint role) {
+    switch (role) {
+        case THEME_ROLE_BUTTON_DANGER:  return 1;
+        case THEME_ROLE_BUTTON_NEUTRAL: return 2;
+        case THEME_ROLE_BUTTON_INFO:    return 3;
+        case THEME_ROLE_BUTTON_PRIMARY:
+        case THEME_ROLE_DEFAULT:
+        default:                        return 0;
+    }
+}
+
+void theme_button_palette(ButtonPalette* p) {
+    if (!p) return;
+    const(ColorTheme)* t = &g_theme;
+    p.fg[0] = t.button_primary_fg; p.bg[0] = t.button_primary_bg;
+    p.fg[1] = t.button_danger_fg;  p.bg[1] = t.button_danger_bg;
+    p.fg[2] = t.button_neutral_fg; p.bg[2] = t.button_neutral_bg;
+    p.fg[3] = t.button_info_fg;    p.bg[3] = t.button_info_bg;
+    for (int i = 0; i < BUTTON_ROLE_COUNT; i++)
+        p.outer[i] = darken_rgba(p.bg[i], 1, 2);
+}
+
 void theme_input_colors(uint role, uint* fg, uint* bg, uint* border, uint* border_focus) {
     cast(void)role;
     const(ColorTheme)* t = &g_theme;

@@ -32,26 +32,36 @@ uniform vec4 uLvGlossBottom;
 uniform vec4 uLvStyle; /* x=row_h, y=corner, z=border */
 };
 
-private immutable string vs_ui_src = SHADER_HEADER ~ SHADER_LV_PALETTE ~ q{
+/* Палитра Button передаётся только в вершинный шейдер. */
+private enum string SHADER_BTN_PALETTE = q{
+uniform vec4 uBtnBg[4];
+uniform vec4 uBtnOuter[4];
+};
+
+private immutable string vs_ui_src = SHADER_HEADER ~ SHADER_LV_PALETTE ~
+                                    SHADER_BTN_PALETTE ~ q{
 attribute vec2 aPos;
 attribute vec2 aUV;
 attribute vec4 aColor;
 attribute vec2 aRectSize;
 attribute float aRadius;
 attribute vec4 aClip;
-attribute vec2 aListView; /* x=list index, y=row (-1=panel) */
+attribute vec4 aMeta; /* x=type, y=id, z=sub */
 uniform vec2 uScreen;
 uniform vec4 uLvRect[8];  /* x,y,w,h */
 uniform vec4 uLvState[8]; /* visual, base_visual, selected, item_count */
+uniform vec4 uBtnRect[8];  /* x,y,w,h */
+uniform vec4 uBtnState[8]; /* role, gloss_top, gloss_bottom, unused */
 varying vec2 vUV;
 varying vec4 vColor;
 varying vec2 vRectSize;
 varying float vRadius;
 varying vec2 vScreenPos;
 varying vec4 vClip;
-varying float vLvMode;
-varying vec2 vLvOrigin;
-varying vec2 vLvState;
+varying float vPanelMode;
+varying vec2 vPanelOrigin;
+varying vec2 vPanelParam;
+varying vec4 vBtnOuter;
 
 vec4 lv_rect(float id) {
     if (id < 0.5) return uLvRect[0];
@@ -73,35 +83,79 @@ vec4 lv_state(float id) {
     if (id < 6.5) return uLvState[6];
     return uLvState[7];
 }
+vec4 btn_rect(float id) {
+    if (id < 0.5) return uBtnRect[0];
+    if (id < 1.5) return uBtnRect[1];
+    if (id < 2.5) return uBtnRect[2];
+    if (id < 3.5) return uBtnRect[3];
+    if (id < 4.5) return uBtnRect[4];
+    if (id < 5.5) return uBtnRect[5];
+    if (id < 6.5) return uBtnRect[6];
+    return uBtnRect[7];
+}
+vec4 btn_state(float id) {
+    if (id < 0.5) return uBtnState[0];
+    if (id < 1.5) return uBtnState[1];
+    if (id < 2.5) return uBtnState[2];
+    if (id < 3.5) return uBtnState[3];
+    if (id < 4.5) return uBtnState[4];
+    if (id < 5.5) return uBtnState[5];
+    if (id < 6.5) return uBtnState[6];
+    return uBtnState[7];
+}
+vec4 btn_bg(float role) {
+    if (role < 0.5) return uBtnBg[0];
+    if (role < 1.5) return uBtnBg[1];
+    if (role < 2.5) return uBtnBg[2];
+    return uBtnBg[3];
+}
+vec4 btn_outer(float role) {
+    if (role < 0.5) return uBtnOuter[0];
+    if (role < 1.5) return uBtnOuter[1];
+    if (role < 2.5) return uBtnOuter[2];
+    return uBtnOuter[3];
+}
 void main() {
     vec2 p = aPos;
     vec4 col = aColor;
-    vLvMode = 0.0;
-    vLvOrigin = vec2(0.0);
-    vLvState = vec2(0.0);
-    if (aListView.x >= 0.0) {
-        vec4 rect = lv_rect(aListView.x);
-        vec4 st = lv_state(aListView.x);
-        if (aListView.y >= 0.0) {
+    vPanelMode = 0.0;
+    vPanelOrigin = vec2(0.0);
+    vPanelParam = vec2(0.0);
+    vBtnOuter = vec4(0.0);
+    if (aMeta.x > 1.5) {
+        if (aMeta.z < -0.5) {
+            vec4 rect = btn_rect(aMeta.y);
+            vec4 st = btn_state(aMeta.y);
+            float role = st.x;
+            vPanelMode = 2.0;
+            vPanelOrigin = rect.xy;
+            vPanelParam = vec2(st.y, st.z);
+            col = btn_bg(role);
+            vBtnOuter = btn_outer(role);
+        }
+    } else if (aMeta.x > 0.5) {
+        vec4 rect = lv_rect(aMeta.y);
+        vec4 st = lv_state(aMeta.y);
+        if (aMeta.z >= 0.0) {
             float row_h = uLvStyle.x;
             float visual = st.x;
             float base_visual = st.y;
             p.y += (base_visual - visual) * row_h;
             float center_top = rect.y + (rect.w - row_h) * 0.5;
             float center_y = rect.y + rect.w * 0.5;
-            float row_center = center_top + (aListView.y - visual + 0.5) * row_h;
+            float row_center = center_top + (aMeta.z - visual + 0.5) * row_h;
             float span = rect.w * 0.5;
             float t = span > 0.0 ? abs(row_center - center_y) / span : 0.0;
             t = clamp(t, 0.0, 1.0);
-            if (aListView.y == st.z) {
+            if (aMeta.z == st.z) {
                 col = uLvSelectedFg;
             } else {
                 col = vec4(mix(uLvFg.rgb, uLvBg.rgb, t), uLvBg.a);
             }
         } else {
-            vLvMode = 1.0;
-            vLvOrigin = rect.xy;
-            vLvState = vec2(st.x, st.w);
+            vPanelMode = 1.0;
+            vPanelOrigin = rect.xy;
+            vPanelParam = vec2(st.x, st.w);
         }
     }
     vec2 ndc = (p / uScreen) * 2.0 - 1.0;
@@ -122,9 +176,10 @@ varying vec2 vRectSize;
 varying float vRadius;
 varying vec2 vScreenPos;
 varying vec4 vClip;
-varying float vLvMode;
-varying vec2 vLvOrigin;
-varying vec2 vLvState;
+varying float vPanelMode;
+varying vec2 vPanelOrigin;
+varying vec2 vPanelParam;
+varying vec4 vBtnOuter;
 uniform sampler2D uAtlas;
 float sd_rounded_box(vec2 p, vec2 hs, float r) {
     vec2 q = abs(p) - hs + vec2(r);
@@ -142,7 +197,7 @@ vec4 over_premul(vec4 dst, vec4 color, float coverage) {
 }
 vec4 render_listview_panel() {
     vec2 size = vRectSize;
-    vec2 local = vScreenPos - vLvOrigin;
+    vec2 local = vScreenPos - vPanelOrigin;
     vec2 hs = size * 0.5;
     float row_h = uLvStyle.x;
     float border = uLvStyle.z;
@@ -153,8 +208,8 @@ vec4 render_listview_panel() {
                   local.y >= border && local.y <= size.y - border;
     if (inside) {
         float center_top = (size.y - row_h) * 0.5;
-        float visual = vLvState.x;
-        float item_count = vLvState.y;
+        float visual = vPanelParam.x;
+        float item_count = vPanelParam.y;
         float rowf = floor((local.y - center_top) / row_h + visual);
         if (rowf >= 0.0 && rowf < item_count) {
             float parity = mod(rowf, 2.0);
@@ -206,12 +261,76 @@ vec4 render_listview_panel() {
     if (acc.a > 0.0) return vec4(acc.rgb / acc.a, acc.a);
     return vec4(0.0);
 }
+vec4 render_button_panel() {
+    vec2 size = vRectSize;
+    vec2 local = vScreenPos - vPanelOrigin;
+    vec2 hs = size * 0.5;
+    float radius = min(hs.x, hs.y);
+
+    vec4 acc = over_premul(vec4(0.0), vBtnOuter,
+                           rounded_coverage(local, hs, hs, radius));
+
+    float ix = 2.0;
+    float iy = 2.0;
+    float iw = size.x - 4.0;
+    float ih = size.y - 4.0;
+    float ir1 = max(radius - 2.0, 0.0);
+    if (iw > 0.0 && ih > 0.0) {
+        float cov = rounded_coverage(local,
+                                     vec2(ix + iw * 0.5, iy + ih * 0.5),
+                                     vec2(iw * 0.5, ih * 0.5), ir1);
+        acc = over_premul(acc, vec4(1.0), cov);
+
+        float bw = 2.0;
+        float fx = ix + bw;
+        float fy = iy + bw;
+        float fw = iw - 2.0 * bw;
+        float fh = ih - 2.0 * bw;
+        float ir2 = max(ir1 - bw, 0.0);
+        if (fw > 0.0 && fh > 0.0) {
+            cov = rounded_coverage(local,
+                                   vec2(fx + fw * 0.5, fy + fh * 0.5),
+                                   vec2(fw * 0.5, fh * 0.5), ir2);
+            acc = over_premul(acc, vColor, cov);
+
+            float hl_pad = 2.0;
+            float hl_w = fw - 2.0 * hl_pad;
+            float hl_r = max(ir2 - hl_pad, 0.0);
+            if (hl_w > 0.0) {
+                float hl_h = fh * 0.48;
+                if (hl_h > 0.0) {
+                    cov = rounded_coverage(local,
+                                           vec2(fx + hl_pad + hl_w * 0.5,
+                                                fy + hl_pad + hl_h * 0.5),
+                                           vec2(hl_w * 0.5, hl_h * 0.5), hl_r);
+                    acc = over_premul(acc,
+                                      vec4(1.0, 1.0, 1.0, vPanelParam.x), cov);
+                }
+                float hl2_h = fh * 0.22;
+                if (hl2_h > 0.0) {
+                    cov = rounded_coverage(local,
+                                           vec2(fx + hl_pad + hl_w * 0.5,
+                                                fy + fh - hl2_h - hl_pad + hl2_h * 0.5),
+                                           vec2(hl_w * 0.5, hl2_h * 0.5), hl_r);
+                    acc = over_premul(acc,
+                                      vec4(1.0, 1.0, 1.0, vPanelParam.y), cov);
+                }
+            }
+        }
+    }
+    if (acc.a > 0.0) return vec4(acc.rgb / acc.a, acc.a);
+    return vec4(0.0);
+}
 void main() {
     if (vScreenPos.x < vClip.x || vScreenPos.x > vClip.z ||
         vScreenPos.y < vClip.y || vScreenPos.y > vClip.w) {
         discard;
     }
-    if (vLvMode > 0.5) {
+    if (vPanelMode > 1.5) {
+        gl_FragColor = render_button_panel();
+        return;
+    }
+    if (vPanelMode > 0.5) {
         gl_FragColor = render_listview_panel();
         return;
     }
@@ -304,6 +423,7 @@ struct GfxRenderer {
     GLint uLvRect, uLvState, uLvStyle;
     GLint uLvBg, uLvFg, uLvSelectedFg, uLvRowEven, uLvRowOdd;
     GLint uLvPlateBorder, uLvPlateBg, uLvGlossTop, uLvGlossBottom;
+    GLint uBtnRect, uBtnState, uBtnBg, uBtnOuter;
 
     GLuint vbo_ui;
     size_t ui_cap;
@@ -321,7 +441,7 @@ void gfx_init(GfxRenderer* g) {
     b_ui[3].name = "aRectSize"; b_ui[3].loc = 3;
     b_ui[4].name = "aRadius";   b_ui[4].loc = 4;
     b_ui[5].name = "aClip";     b_ui[5].loc = 5;
-    b_ui[6].name = "aListView"; b_ui[6].loc = 6;
+    b_ui[6].name = "aMeta";     b_ui[6].loc = 6;
     g.prog_ui = create_program(vs_ui_src.ptr, fs_ui_src.ptr, b_ui.ptr, 7);
 
     AttribBinding[2] b_img;
@@ -346,6 +466,11 @@ void gfx_init(GfxRenderer* g) {
     g.uLvGlossTop = glGetUniformLocation(g.prog_ui, "uLvGlossTop");
     g.uLvGlossBottom = glGetUniformLocation(g.prog_ui, "uLvGlossBottom");
 
+    g.uBtnRect  = glGetUniformLocation(g.prog_ui, "uBtnRect[0]");
+    g.uBtnState = glGetUniformLocation(g.prog_ui, "uBtnState[0]");
+    g.uBtnBg    = glGetUniformLocation(g.prog_ui, "uBtnBg[0]");
+    g.uBtnOuter = glGetUniformLocation(g.prog_ui, "uBtnOuter[0]");
+
     glGenBuffers(1, &g.vbo_ui);
     glBindBuffer(GL_ARRAY_BUFFER, g.vbo_ui);
     g.ui_cap = 4096 * UIVertex.sizeof;
@@ -366,7 +491,7 @@ void gfx_init(GfxRenderer* g) {
     glEnableVertexAttribArray(5);
     glVertexAttribPointer(5, 4, GL_FLOAT, GL_FALSE, stride, cast(const(void)*)UIVertex.clip.offsetof);
     glEnableVertexAttribArray(6);
-    glVertexAttribPointer(6, 2, GL_FLOAT, GL_FALSE, stride, cast(const(void)*)UIVertex.listview.offsetof);
+    glVertexAttribPointer(6, 4, GL_FLOAT, GL_FALSE, stride, cast(const(void)*)UIVertex.meta.offsetof);
 
     glGenTextures(1, &g.tex_atlas);
     glBindTexture(GL_TEXTURE_2D, g.tex_atlas);
@@ -452,6 +577,45 @@ private void upload_listview_uniforms(GfxRenderer* g, const(UiCanvas)* c) {
     set_rgba_uniform(g.uLvGlossBottom, p.gloss_bottom);
 }
 
+private void upload_button_uniforms(GfxRenderer* g, const(UiCanvas)* c) {
+    if (c.button_count == 0) return;
+    float[MAX_UI_BUTTONS * 4] rects;
+    float[MAX_UI_BUTTONS * 4] states;
+    float[BUTTON_ROLE_COUNT * 4] bg;
+    float[BUTTON_ROLE_COUNT * 4] outer;
+    memset(rects.ptr, 0, rects.sizeof);
+    memset(states.ptr, 0, states.sizeof);
+    uint n = c.button_count;
+    if (n > MAX_UI_BUTTONS) n = MAX_UI_BUTTONS;
+    for (uint i = 0; i < n; i++) {
+        const(ButtonGpu)* b = &c.buttons[i];
+        rects[i * 4 + 0] = b.x;
+        rects[i * 4 + 1] = b.y;
+        rects[i * 4 + 2] = b.w;
+        rects[i * 4 + 3] = b.h;
+        states[i * 4 + 0] = b.role;
+        states[i * 4 + 1] = b.gloss_top;
+        states[i * 4 + 2] = b.gloss_bottom;
+        states[i * 4 + 3] = 0.0f;
+    }
+    glUniform4fv(g.uBtnRect, MAX_UI_BUTTONS, rects.ptr);
+    glUniform4fv(g.uBtnState, MAX_UI_BUTTONS, states.ptr);
+
+    const(ButtonPalette)* p = &c.button_palette;
+    for (int i = 0; i < BUTTON_ROLE_COUNT; i++) {
+        bg[i * 4 + 0] = cast(float)((p.bg[i] >> 24) & 0xFF) / 255.0f;
+        bg[i * 4 + 1] = cast(float)((p.bg[i] >> 16) & 0xFF) / 255.0f;
+        bg[i * 4 + 2] = cast(float)((p.bg[i] >> 8) & 0xFF) / 255.0f;
+        bg[i * 4 + 3] = cast(float)(p.bg[i] & 0xFF) / 255.0f;
+        outer[i * 4 + 0] = cast(float)((p.outer[i] >> 24) & 0xFF) / 255.0f;
+        outer[i * 4 + 1] = cast(float)((p.outer[i] >> 16) & 0xFF) / 255.0f;
+        outer[i * 4 + 2] = cast(float)((p.outer[i] >> 8) & 0xFF) / 255.0f;
+        outer[i * 4 + 3] = cast(float)(p.outer[i] & 0xFF) / 255.0f;
+    }
+    glUniform4fv(g.uBtnBg, BUTTON_ROLE_COUNT, bg.ptr);
+    glUniform4fv(g.uBtnOuter, BUTTON_ROLE_COUNT, outer.ptr);
+}
+
 void gfx_draw(GfxRenderer* g, const(UiCanvas)* c,
               uint32_t screen_w, uint32_t screen_h, GLuint img_tex) {
     glEnable(GL_BLEND);
@@ -464,6 +628,7 @@ void gfx_draw(GfxRenderer* g, const(UiCanvas)* c,
         glBindTexture(GL_TEXTURE_2D, g.tex_atlas);
         glUniform1i(g.uUiAtlas, 0);
         upload_listview_uniforms(g, c);
+        upload_button_uniforms(g, c);
         glBindBuffer(GL_ARRAY_BUFFER, g.vbo_ui);
         glDrawArrays(GL_TRIANGLES, 0, cast(GLsizei)c.vertex_count);
     }

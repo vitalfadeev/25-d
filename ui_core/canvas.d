@@ -8,6 +8,12 @@ import ui_core.text;
 import ui_core.color;
 
 enum int MAX_UI_LISTVIEWS = 8;
+enum int MAX_UI_BUTTONS = 8;
+enum int BUTTON_ROLE_COUNT = 4;
+
+enum int UI_META_TYPE_NONE = 0;
+enum int UI_META_TYPE_LISTVIEW = 1;
+enum int UI_META_TYPE_BUTTON = 2;
 
 struct UIVertex {
     float[2] pos;
@@ -16,9 +22,8 @@ struct UIVertex {
     float[2] rectSize;
     float radius;
     float[4] clip;
-    /* ListView shader metadata: x = list index in batch (-1 = none),
-     * y = row index for text, -1 for panel. */
-    float[2] listview;
+    /* Shader metadata: type, id, sub, pad. */
+    float[4] meta;
 }
 
 struct ListViewGpu {
@@ -47,6 +52,19 @@ struct ListViewPalette {
     float    border;
 }
 
+struct ButtonGpu {
+    float x, y, w, h;
+    float role;          /* palette slot 0..3 */
+    float gloss_top;     /* normalized alpha */
+    float gloss_bottom;  /* normalized alpha */
+}
+
+struct ButtonPalette {
+    uint32_t[BUTTON_ROLE_COUNT] fg;
+    uint32_t[BUTTON_ROLE_COUNT] bg;
+    uint32_t[BUTTON_ROLE_COUNT] outer;
+}
+
 struct UiCanvas {
     UIVertex* vertices;
     uint vertex_count;
@@ -62,6 +80,10 @@ struct UiCanvas {
     ListViewGpu[MAX_UI_LISTVIEWS] listviews;
     uint listview_count;
     ListViewPalette listview_palette;
+
+    ButtonGpu[MAX_UI_BUTTONS] buttons;
+    uint button_count;
+    ButtonPalette button_palette;
 }
 
 void canvas_init(UiCanvas* u) {
@@ -82,6 +104,7 @@ void canvas_reset(UiCanvas* u) {
     u.vertex_count = 0;
     u.image_count = 0;
     u.listview_count = 0;
+    u.button_count = 0;
 }
 
 int canvas_add_listview(UiCanvas* u, const(ListViewGpu)* lv) {
@@ -89,6 +112,14 @@ int canvas_add_listview(UiCanvas* u, const(ListViewGpu)* lv) {
     if (u.listview_count >= MAX_UI_LISTVIEWS) return -1;
     uint idx = u.listview_count++;
     u.listviews[idx] = *lv;
+    return cast(int)idx;
+}
+
+int canvas_add_button(UiCanvas* u, const(ButtonGpu)* b) {
+    if (!u || !b) return -1;
+    if (u.button_count >= MAX_UI_BUTTONS) return -1;
+    uint idx = u.button_count++;
+    u.buttons[idx] = *b;
     return cast(int)idx;
 }
 
@@ -126,7 +157,7 @@ private void push_vertex(UiCanvas* u, UIVertex v) {
 
 private UIVertex mk_vert(UiCanvas* u, float x, float y, float uu, float v,
                          uint32_t color, float rw, float rh, float radius,
-                         float lv_list, float lv_row) {
+                         int meta_type, int meta_id, int meta_sub) {
     UIVertex vert;
     vert.pos[0] = x; vert.pos[1] = y;
     vert.uv[0] = uu; vert.uv[1] = v;
@@ -140,18 +171,24 @@ private UIVertex mk_vert(UiCanvas* u, float x, float y, float uu, float v,
         vert.clip[0] = -1.0e9f; vert.clip[1] = -1.0e9f;
         vert.clip[2] =  1.0e9f; vert.clip[3] =  1.0e9f;
     }
-    vert.listview[0] = lv_list;
-    vert.listview[1] = lv_row;
+    vert.meta[0] = cast(float)meta_type;
+    vert.meta[1] = cast(float)meta_id;
+    vert.meta[2] = cast(float)meta_sub;
+    vert.meta[3] = 0.0f;
     return vert;
 }
 
 /* 4 угла -> 2 треугольника. uv=-1..1 для SDF-скругления. */
 void pushRect(UiCanvas* u, float x, float y, float w, float h,
               uint32_t color, float radius) {
-    UIVertex q0 = mk_vert(u, x,     y,     -1.0f, -1.0f, color, w, h, radius, -1.0f, -1.0f);
-    UIVertex q1 = mk_vert(u, x + w, y,      1.0f, -1.0f, color, w, h, radius, -1.0f, -1.0f);
-    UIVertex q2 = mk_vert(u, x + w, y + h,  1.0f,  1.0f, color, w, h, radius, -1.0f, -1.0f);
-    UIVertex q3 = mk_vert(u, x,     y + h, -1.0f,  1.0f, color, w, h, radius, -1.0f, -1.0f);
+    UIVertex q0 = mk_vert(u, x,     y,     -1.0f, -1.0f, color, w, h, radius,
+                          UI_META_TYPE_NONE, 0, 0);
+    UIVertex q1 = mk_vert(u, x + w, y,      1.0f, -1.0f, color, w, h, radius,
+                          UI_META_TYPE_NONE, 0, 0);
+    UIVertex q2 = mk_vert(u, x + w, y + h,  1.0f,  1.0f, color, w, h, radius,
+                          UI_META_TYPE_NONE, 0, 0);
+    UIVertex q3 = mk_vert(u, x,     y + h, -1.0f,  1.0f, color, w, h, radius,
+                          UI_META_TYPE_NONE, 0, 0);
     push_vertex(u, q0); push_vertex(u, q1); push_vertex(u, q2);
     push_vertex(u, q0); push_vertex(u, q2); push_vertex(u, q3);
 }
@@ -159,18 +196,37 @@ void pushRect(UiCanvas* u, float x, float y, float w, float h,
 /* Один quad фоновой панели ListView (фон, зебра, выделение, блики). */
 void pushListViewPanel(UiCanvas* u, float x, float y, float w, float h,
                        int list_index) {
-    float lv = cast(float)list_index;
-    UIVertex q0 = mk_vert(u, x,     y,     -1.0f, -1.0f, 0xFFFFFFFFu, w, h, 0.0f, lv, -1.0f);
-    UIVertex q1 = mk_vert(u, x + w, y,      1.0f, -1.0f, 0xFFFFFFFFu, w, h, 0.0f, lv, -1.0f);
-    UIVertex q2 = mk_vert(u, x + w, y + h,  1.0f,  1.0f, 0xFFFFFFFFu, w, h, 0.0f, lv, -1.0f);
-    UIVertex q3 = mk_vert(u, x,     y + h, -1.0f,  1.0f, 0xFFFFFFFFu, w, h, 0.0f, lv, -1.0f);
+    UIVertex q0 = mk_vert(u, x,     y,     -1.0f, -1.0f, 0xFFFFFFFFu, w, h, 0.0f,
+                          UI_META_TYPE_LISTVIEW, list_index, -1);
+    UIVertex q1 = mk_vert(u, x + w, y,      1.0f, -1.0f, 0xFFFFFFFFu, w, h, 0.0f,
+                          UI_META_TYPE_LISTVIEW, list_index, -1);
+    UIVertex q2 = mk_vert(u, x + w, y + h,  1.0f,  1.0f, 0xFFFFFFFFu, w, h, 0.0f,
+                          UI_META_TYPE_LISTVIEW, list_index, -1);
+    UIVertex q3 = mk_vert(u, x,     y + h, -1.0f,  1.0f, 0xFFFFFFFFu, w, h, 0.0f,
+                          UI_META_TYPE_LISTVIEW, list_index, -1);
+    push_vertex(u, q0); push_vertex(u, q1); push_vertex(u, q2);
+    push_vertex(u, q0); push_vertex(u, q2); push_vertex(u, q3);
+}
+
+/* Один quad панели Button (обводка, фон, блики). */
+void pushButtonPanel(UiCanvas* u, float x, float y, float w, float h,
+                     int button_index) {
+    UIVertex q0 = mk_vert(u, x,     y,     -1.0f, -1.0f, 0xFFFFFFFFu, w, h, 0.0f,
+                          UI_META_TYPE_BUTTON, button_index, -1);
+    UIVertex q1 = mk_vert(u, x + w, y,      1.0f, -1.0f, 0xFFFFFFFFu, w, h, 0.0f,
+                          UI_META_TYPE_BUTTON, button_index, -1);
+    UIVertex q2 = mk_vert(u, x + w, y + h,  1.0f,  1.0f, 0xFFFFFFFFu, w, h, 0.0f,
+                          UI_META_TYPE_BUTTON, button_index, -1);
+    UIVertex q3 = mk_vert(u, x,     y + h, -1.0f,  1.0f, 0xFFFFFFFFu, w, h, 0.0f,
+                          UI_META_TYPE_BUTTON, button_index, -1);
     push_vertex(u, q0); push_vertex(u, q1); push_vertex(u, q2);
     push_vertex(u, q0); push_vertex(u, q2); push_vertex(u, q3);
 }
 
 private void push_text_impl(UiCanvas* u, const(ServerFontInfo)* fi,
                             const(char)* text, float x, float y, float scale,
-                            uint32_t color, float lv_list, float lv_row) {
+                            uint32_t color,
+                            int meta_type, int meta_id, int meta_sub) {
     float cursorX = x;
     const(char)* p = text;
     while (*p) {
@@ -182,10 +238,14 @@ private void push_text_impl(UiCanvas* u, const(ServerFontInfo)* fi,
             float y0 = y + m.yoff * scale;
             float x1 = x0 + m.w * scale;
             float y1 = y0 + m.h * scale;
-            UIVertex q0 = mk_vert(u, x0, y0, m.u0, m.v0, color, 0.0f, 0.0f, 0.0f, lv_list, lv_row);
-            UIVertex q1 = mk_vert(u, x1, y0, m.u1, m.v0, color, 0.0f, 0.0f, 0.0f, lv_list, lv_row);
-            UIVertex q2 = mk_vert(u, x1, y1, m.u1, m.v1, color, 0.0f, 0.0f, 0.0f, lv_list, lv_row);
-            UIVertex q3 = mk_vert(u, x0, y1, m.u0, m.v1, color, 0.0f, 0.0f, 0.0f, lv_list, lv_row);
+            UIVertex q0 = mk_vert(u, x0, y0, m.u0, m.v0, color, 0.0f, 0.0f, 0.0f,
+                                  meta_type, meta_id, meta_sub);
+            UIVertex q1 = mk_vert(u, x1, y0, m.u1, m.v0, color, 0.0f, 0.0f, 0.0f,
+                                  meta_type, meta_id, meta_sub);
+            UIVertex q2 = mk_vert(u, x1, y1, m.u1, m.v1, color, 0.0f, 0.0f, 0.0f,
+                                  meta_type, meta_id, meta_sub);
+            UIVertex q3 = mk_vert(u, x0, y1, m.u0, m.v1, color, 0.0f, 0.0f, 0.0f,
+                                  meta_type, meta_id, meta_sub);
             push_vertex(u, q0); push_vertex(u, q1); push_vertex(u, q2);
             push_vertex(u, q0); push_vertex(u, q2); push_vertex(u, q3);
             cursorX += m.xadvance * scale;
@@ -195,12 +255,13 @@ private void push_text_impl(UiCanvas* u, const(ServerFontInfo)* fi,
 
 void pushText(UiCanvas* u, const(ServerFontInfo)* fi, const(char)* text,
               float x, float y, float scale, uint32_t color) {
-    push_text_impl(u, fi, text, x, y, scale, color, -1.0f, -1.0f);
+    push_text_impl(u, fi, text, x, y, scale, color,
+                   UI_META_TYPE_NONE, 0, 0);
 }
 
 void pushListViewText(UiCanvas* u, const(ServerFontInfo)* fi, const(char)* text,
                       float x, float y, float scale, uint32_t color,
                       int list_index, int row_index) {
     push_text_impl(u, fi, text, x, y, scale, color,
-                   cast(float)list_index, cast(float)row_index);
+                   UI_META_TYPE_LISTVIEW, list_index, row_index);
 }
