@@ -13,8 +13,9 @@ bool image_widget_hit(const(WidgetNode)* w, float mx, float my) {
            my >= w.y && my < w.y + w.h;
 }
 
-LayoutSize image_widget_measure(LayoutCtx* ctx, const(WidgetNode)* w) {
-    cast(void)w;
+LayoutSize image_widget_measure(LayoutCtx* ctx, const(WidgetNode)* w,
+                                float avail_w, float avail_h) {
+    cast(void)w; cast(void)avail_w; cast(void)avail_h;
     if (ctx && ctx.has_image)
         return layout_size(cast(float)ctx.image_w, cast(float)ctx.image_h);
     return layout_size(0.0f, 0.0f);

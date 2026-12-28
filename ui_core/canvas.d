@@ -249,13 +249,15 @@ void pushImage(UiCanvas* u, float x, float y, float w, float h) {
     push_vertex(u, q0); push_vertex(u, q2); push_vertex(u, q3);
 }
 
-private void push_text_impl(UiCanvas* u, const(ServerFontInfo)* fi,
-                            const(char)* text, float x, float y, float scale,
-                            uint32_t color,
-                            int meta_type, int meta_id, int meta_sub) {
+private void push_text_n_impl(UiCanvas* u, const(ServerFontInfo)* fi,
+                              const(char)* text, size_t length,
+                              float x, float y, float scale,
+                              uint32_t color,
+                              int meta_type, int meta_id, int meta_sub) {
     float cursorX = x;
     const(char)* p = text;
-    while (*p) {
+    const(char)* end = text + length;
+    while (p < end && *p) {
         uint cp = ui_next_utf8(&p);
         if (cp == '\n') { cursorX = x; y += fi.line_height * scale; continue; }
         if (cp < MAX_CODEPOINT && fi.metrics[cp].valid) {
@@ -279,10 +281,25 @@ private void push_text_impl(UiCanvas* u, const(ServerFontInfo)* fi,
     }
 }
 
+private void push_text_impl(UiCanvas* u, const(ServerFontInfo)* fi,
+                            const(char)* text, float x, float y, float scale,
+                            uint32_t color,
+                            int meta_type, int meta_id, int meta_sub) {
+    if (!text) return;
+    push_text_n_impl(u, fi, text, strlen(text), x, y, scale, color,
+                     meta_type, meta_id, meta_sub);
+}
+
 void pushText(UiCanvas* u, const(ServerFontInfo)* fi, const(char)* text,
               float x, float y, float scale, uint32_t color) {
     push_text_impl(u, fi, text, x, y, scale, color,
                    UI_META_TYPE_NONE, 0, 0);
+}
+
+void pushTextSpan(UiCanvas* u, const(ServerFontInfo)* fi, const(char)* text,
+                  size_t length, float x, float y, float scale, uint32_t color) {
+    push_text_n_impl(u, fi, text, length, x, y, scale, color,
+                     UI_META_TYPE_NONE, 0, 0);
 }
 
 void pushListViewText(UiCanvas* u, const(ServerFontInfo)* fi, const(char)* text,

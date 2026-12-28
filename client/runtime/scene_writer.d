@@ -328,9 +328,16 @@ WidgetNode* scene_add_text_ex(Client* cli, int32_t widget_id,
     t.scale = scale;
     t.style_role = style_role;
     t.text_align = text_align;
+    t.text_mode = TEXT_MODE_ELLIPSIS;
     t.text_offset = off;
     t.text_length = cast(uint32_t)(strlen(str) + 1);
     return &t.node;
+}
+
+void scene_node_set_text_mode(WidgetNode* n, uint8_t mode) {
+    if (!n || n.type != WIDGET_TEXT || n.size < TextWidget.sizeof) return;
+    TextWidget* t = cast(TextWidget*)n;
+    t.text_mode = mode;
 }
 
 WidgetNode* scene_add_text(Client* cli, int32_t widget_id, const(char)* str,

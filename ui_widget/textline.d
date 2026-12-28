@@ -16,7 +16,9 @@ bool textline_widget_hit(const(WidgetNode)* w, float mx, float my) {
            my >= w.y && my < w.y + w.h;
 }
 
-LayoutSize textline_widget_measure(LayoutCtx* ctx, const(WidgetNode)* w) {
+LayoutSize textline_widget_measure(LayoutCtx* ctx, const(WidgetNode)* w,
+                                   float avail_w, float avail_h) {
+    cast(void)avail_w; cast(void)avail_h;
     if (w.size < TextlineWidget.sizeof) return layout_size(0.0f, 0.0f);
     if (!ctx || !ctx.font) return layout_size(0.0f, 0.0f);
     const(TextlineWidget)* t = cast(const(TextlineWidget)*)w;

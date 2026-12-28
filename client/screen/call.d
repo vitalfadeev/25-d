@@ -70,6 +70,7 @@ private void render_screen(void* ctx, Client* cli) {
     WidgetNode* t2 = scene_add_text_ex(
         cli, WIDGET_ID_NONE, st.contact_name, 1.35f, THEME_ROLE_TEXT, 1);
     scene_node_set_size(t2, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
+    scene_node_set_text_mode(t2, TEXT_MODE_WRAP);
 
     WidgetNode* gap2 = scene_layout_begin(cli, LAYOUT_COLUMN,
         LAYOUT_ALIGN_START, LAYOUT_ALIGN_START, 0,0,0,0, 0);

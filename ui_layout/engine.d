@@ -58,7 +58,7 @@ private LayoutSize measure_node(LayoutCtx* ctx, const(WidgetNode)* node,
     } else {
         const(WidgetOps)* wops = widget_ops(node.type);
         if (wops && wops.measure)
-            content = wops.measure(ctx, node);
+            content = wops.measure(ctx, node, avail_w, avail_h);
     }
 
     float w, h;

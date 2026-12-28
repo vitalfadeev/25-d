@@ -18,7 +18,8 @@ alias WidgetExpandFn = void function(UiCanvas* c, const(ServerFontInfo)* fi,
                                      const(ListviewScroll)* scrolls,
                                      uint scroll_count);
 alias WidgetMeasureFn = LayoutSize function(LayoutCtx* ctx,
-                                            const(WidgetNode)* w);
+                                            const(WidgetNode)* w,
+                                            float avail_w, float avail_h);
 
 struct WidgetOps {
     WidgetHitFn     hit;

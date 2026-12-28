@@ -216,10 +216,17 @@ scene_layout_end(cli);
 - `scene_add_text_ex(..., text_align)` задаёт выравнивание текста внутри его бокса (`0=left,1=center,2=right`).
 - Для текста по умолчанию удобно `WRAP/WRAP` (так и делает `scene_add_text_ex`).
 - Ширина текста считается на сервере по метрикам шрифта; клиенту не нужно вызывать `client_measure_text` для обычной вёрстки.
+- Режим переполнения задаётся `scene_node_set_text_mode(node, TEXT_MODE_ELLIPSIS | TEXT_MODE_WRAP)`:
+  - `TEXT_MODE_ELLIPSIS` (по умолчанию) — одна строка, не влезающий текст обрезается с `"..."` в конце;
+  - `TEXT_MODE_WRAP` — перенос по словам/символам на новые строки; при `SIZE_WRAP` по высоте высота растёт под число строк; если высота фиксирована, лишние строки не рисуются, а в конце последней видимой строки ставится `"..."`.
 
 ```d
 WidgetNode* t = scene_add_text_ex(cli, -1, "По центру", 1.0f, 0xFFFFFFFFu, 1);
 scene_node_set_size(t, SIZE_FILL, 0, SIZE_WRAP, 0); // центрирование в ширине контейнера
+
+WidgetNode* wrap = scene_add_text_ex(cli, -1, "Длинный текст...", 1.0f, 0xFFFFFFFFu, 0);
+scene_node_set_size(wrap, SIZE_FIXED, 180, SIZE_WRAP, 0);
+scene_node_set_text_mode(wrap, TEXT_MODE_WRAP);
 ```
 
 ## Практические советы

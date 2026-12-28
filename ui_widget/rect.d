@@ -14,8 +14,9 @@ bool rect_widget_hit(const(WidgetNode)* w, float mx, float my) {
            my >= w.y && my < w.y + w.h;
 }
 
-LayoutSize rect_widget_measure(LayoutCtx* ctx, const(WidgetNode)* w) {
-    cast(void)ctx; cast(void)w;
+LayoutSize rect_widget_measure(LayoutCtx* ctx, const(WidgetNode)* w,
+                               float avail_w, float avail_h) {
+    cast(void)ctx; cast(void)w; cast(void)avail_w; cast(void)avail_h;
     return layout_size(0.0f, 0.0f);
 }
 

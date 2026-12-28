@@ -48,6 +48,9 @@ private bool validate_node(const(Scene)* s, uint32_t off, int32_t parent,
             if (n.size < TextWidget.sizeof) return false;
             const(TextWidget)* t = cast(const(TextWidget)*)n;
             if (!valid_cstr(s, t.text_offset, t.text_length)) return false;
+            if (t.text_mode != TEXT_MODE_ELLIPSIS &&
+                t.text_mode != TEXT_MODE_WRAP)
+                return false;
             break;
         }
         case WIDGET_BUTTON: {

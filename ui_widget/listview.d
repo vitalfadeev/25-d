@@ -39,7 +39,9 @@ int32_t listview_row_at_y(const(ListviewWidget)* lv, float y) {
     return listview_center_index(lv) + delta;
 }
 
-LayoutSize listview_widget_measure(LayoutCtx* ctx, const(WidgetNode)* w) {
+LayoutSize listview_widget_measure(LayoutCtx* ctx, const(WidgetNode)* w,
+                                   float avail_w, float avail_h) {
+    cast(void)avail_w; cast(void)avail_h;
     if (w.size < ListviewWidget.sizeof) return layout_size(0.0f, 0.0f);
     const(ListviewWidget)* lv = cast(const(ListviewWidget)*)w;
     int items = lv.item_count > 0 ? lv.item_count : 0;

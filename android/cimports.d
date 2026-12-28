@@ -136,6 +136,7 @@ enum ushort LAYOUT_ROW=1, LAYOUT_COLUMN=2, LAYOUT_STACK=3, LAYOUT_GRID=4, LAYOUT
 enum ubyte LAYOUT_ALIGN_START=0, LAYOUT_ALIGN_CENTER=1, LAYOUT_ALIGN_END=2, LAYOUT_ALIGN_STRETCH=3, LAYOUT_ALIGN_SPACE_BETWEEN=4;
 enum ushort SIZE_FIXED=0, SIZE_FILL=1, SIZE_WRAP=2, SIZE_WEIGHT=3;
 enum ubyte TEXT_ALIGN_LEFT=0, TEXT_ALIGN_CENTER=1, TEXT_ALIGN_RIGHT=2;
+enum ubyte TEXT_MODE_ELLIPSIS=0, TEXT_MODE_WRAP=1;
 enum uint NODE_FLAG_HIDDEN=1, NODE_FLAG_MANUAL_POS=2;
 
 struct Scene { uint32_t magic; uint32_t ver; uint32_t scene_id; uint32_t widget_count; uint32_t widget_capacity; uint32_t string_used; uint32_t string_capacity; int32_t first_root; int32_t last_root; uint32_t bg_color; uint32_t _pad; }
@@ -165,7 +166,7 @@ struct GridLayout { WidgetNode node; GridParams p; }
 struct FlexLayout { WidgetNode node; FlexParams p; }
 struct RectStyle { ubyte bg_r,bg_g,bg_b,bg_a; ubyte fg_r,fg_g,fg_b,fg_a; float border_width; float corner_radius; float shadow_radius; float shadow_opacity; float shadow_offset_x; float shadow_offset_y; }
 struct RectWidget { WidgetNode node; RectStyle style; }
-struct TextWidget { WidgetNode node; float scale; uint32_t color; uint8_t text_align; uint8_t[3] pad; uint32_t text_offset; uint32_t text_length; }
+struct TextWidget { WidgetNode node; float scale; uint32_t style_role; uint8_t text_align; uint8_t text_mode; uint8_t[2] pad; uint32_t text_offset; uint32_t text_length; }
 struct ImageWidgetNode { WidgetNode node; }
 struct ButtonWidget { WidgetNode node; uint32_t fg,bg; uint32_t text_offset; uint32_t text_length; float glass_scale; }
 struct ListviewWidget { WidgetNode node; uint32_t fg,bg; uint32_t selected_fg, selected_bg; int32_t selected_index; int32_t item_count; uint32_t text_offset; uint32_t text_length; }

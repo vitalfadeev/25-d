@@ -150,12 +150,17 @@ typedef struct {
     uint32_t style_role;    /* роль из theme.h; цвет берётся на сервере */
 } RectWidget;
 
+/* Режим обработки текста, не влезающего в бокс TEXT. */
+#define TEXT_MODE_ELLIPSIS 0    /* одна строка, обрезка с "..." в конце */
+#define TEXT_MODE_WRAP     1    /* перенос по строкам */
+
 typedef struct {
     WidgetNode node;
     float    scale;
     uint32_t style_role;    /* роль цвета из theme.h; клиент не передаёт цвет */
     uint8_t  text_align;    /* 0=left, 1=center, 2=right */
-    uint8_t  pad[3];
+    uint8_t  text_mode;     /* TEXT_MODE_ELLIPSIS / TEXT_MODE_WRAP */
+    uint8_t  pad[2];
     uint32_t text_offset;
     uint32_t text_length;
 } TextWidget;
