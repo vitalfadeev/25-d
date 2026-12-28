@@ -176,7 +176,7 @@ void service_run(int lsock, ServiceConn* clients, int max_clients,
             nfds++;
         }
 
-        int pr = poll(pfds.ptr, cast(nfds_t)nfds, 1000);
+        int pr = poll(pfds.ptr, cast(nfds_t)nfds, -1);
         if (pr < 0) {
             if (errno == EINTR) continue;
             perror("poll");
