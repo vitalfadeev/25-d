@@ -141,6 +141,14 @@ run: all
 	@sleep 1
 	./$(CLIENT2_BIN)
 
+run_demo: all
+	@if [ ! -f "$(FNT)" ]; then \
+	    echo "Ошибка: $(FNT) не найден."; exit 1; \
+	fi
+	./$(GUI_SERVER_BIN) "$(FNT)" &
+	@sleep 1
+	./$(CLIENT_BIN) my_font_0.png
+
 clean:
 	rm -f $(GUI_SERVER_BIN) $(GUI_SERVER_BIN).o $(SERVICE_BIN) $(SERVICE_BIN).o $(PHONE_BIN) $(PHONE_BIN).o $(CLIENT_BIN) $(CLIENT_BIN).o $(CLIENT2_BIN) $(CLIENT2_BIN).o $(CLIENT3_BIN) $(CLIENT3_BIN).o $(CLIENT4_BIN) $(CLIENT4_BIN).o $(SOCKET_POLLER_OBJ) $(BUILD_LINUX_DIR)/*.o *.o
 
