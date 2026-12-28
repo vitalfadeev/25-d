@@ -170,7 +170,7 @@ private void render_screen(void* ctx, Client* cli) {
 
 private void on_event(void* ctx, Client* cli, const(GuiEvent)* ev) {
     NewContactScreen* st = cast(NewContactScreen*)ctx;
-    if (ev.kind == GuiEventKind.MOUSE_CLICK) {
+    if (ev.type == GuiEventType.MOUSE_CLICK) {
         if (ev.widget_id == WIDGET_ID_NAME) {
             if (st.focus != 0) { st.focus = 0; cli.need_redraw = 1; }
         } else if (ev.widget_id == WIDGET_ID_PHONE) {
@@ -178,7 +178,7 @@ private void on_event(void* ctx, Client* cli, const(GuiEvent)* ev) {
         } else if (ev.widget_id == WIDGET_ID_ADD) {
             submit_contact(st);
         }
-    } else if (ev.kind == GuiEventKind.KEY_EVENT) {
+    } else if (ev.type == GuiEventType.KEY_EVENT) {
         char* buf;
         size_t cap;
         if (st.focus == 0) { buf = st.name.ptr; cap = st.name.length; }

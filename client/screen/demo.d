@@ -161,7 +161,7 @@ private void render_screen(void* ctx, Client* cli) {
 
 private void on_event(void* ctx, Client* cli, const(GuiEvent)* ev) {
     DemoScreen* st = cast(DemoScreen*)ctx;
-    if (ev.kind == GuiEventKind.MOUSE_CLICK) {
+    if (ev.type == GuiEventType.MOUSE_CLICK) {
         switch (ev.widget_id) {
             case WIDGET_ID_BTN_PAY:
                 fprintf(stderr, "[Demo] Button 'Оплатить' clicked (%.0f,%.0f)\n",
@@ -178,13 +178,13 @@ private void on_event(void* ctx, Client* cli, const(GuiEvent)* ev) {
             default:
                 break;
         }
-    } else if (ev.kind == GuiEventKind.LISTVIEW_CHANGED) {
+    } else if (ev.type == GuiEventType.LISTVIEW_CHANGED) {
         if (ev.widget_id == WIDGET_ID_LISTVIEW &&
             ev.selected_index >= 0 && ev.selected_index < DEMO_ITEM_COUNT) {
             st.selected_index = ev.selected_index;
             cli.need_redraw = 1;
         }
-    } else if (ev.kind == GuiEventKind.LIST_ITEM_ACTIVATED) {
+    } else if (ev.type == GuiEventType.LIST_ITEM_ACTIVATED) {
         if (ev.widget_id == WIDGET_ID_LISTVIEW &&
             ev.index >= 0 && ev.index < DEMO_ITEM_COUNT) {
             st.selected_index = ev.index;

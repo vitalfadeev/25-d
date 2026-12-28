@@ -246,12 +246,12 @@ private void render_screen(void* ctx, Client* cli) {
 
 private void on_event(void* ctx, Client* cli, const(GuiEvent)* ev) {
     ContactsScreen* st = cast(ContactsScreen*)ctx;
-    if ((ev.kind == GuiEventKind.MOUSE_CLICK ||
-         ev.kind == GuiEventKind.BUTTON_ACTIVATED) &&
+    if ((ev.type == GuiEventType.MOUSE_CLICK ||
+         ev.type == GuiEventType.BUTTON_ACTIVATED) &&
         ev.widget_id == WIDGET_ID_ADD_BTN) {
         fprintf(stderr, "[Contacts] Button 'Добавить' activated\n");
         launch_add_contact_screen();
-    } else if (ev.kind == GuiEventKind.LISTVIEW_CHANGED) {
+    } else if (ev.type == GuiEventType.LISTVIEW_CHANGED) {
         if (ev.widget_id == WIDGET_ID_CONTACTS &&
             ev.selected_index >= 0 && ev.selected_index < st.count) {
             st.selected_index = ev.selected_index;
@@ -261,7 +261,7 @@ private void on_event(void* ctx, Client* cli, const(GuiEvent)* ev) {
                     st.contacts[st.selected_index].phone.ptr,
                     st.selected_index);
         }
-    } else if (ev.kind == GuiEventKind.LIST_ITEM_ACTIVATED) {
+    } else if (ev.type == GuiEventType.LIST_ITEM_ACTIVATED) {
         if (ev.widget_id == WIDGET_ID_CONTACTS &&
             ev.index >= 0 && ev.index < st.count) {
             st.selected_index = ev.index;

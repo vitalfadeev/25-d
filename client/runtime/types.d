@@ -26,7 +26,7 @@ struct Client {
     const(char)* tag;
 }
 
-enum GuiEventKind {
+enum GuiEventType {
     MOUSE_CLICK,
     LISTVIEW_CHANGED,
     LIST_ITEM_ACTIVATED,
@@ -35,7 +35,7 @@ enum GuiEventKind {
 }
 
 struct GuiEvent {
-    GuiEventKind kind;
+    GuiEventType type;
     int32_t widget_id;
     int32_t index;
     int32_t selected_index;

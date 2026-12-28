@@ -16,7 +16,7 @@ private bool decode_gui_event(const(IpcHeader)* h, const(ubyte)* payload,
             if (h.length < GuiMouseClick.sizeof) return false;
             GuiMouseClick m;
             memcpy(&m, payload, GuiMouseClick.sizeof);
-            ev.kind = GuiEventKind.MOUSE_CLICK;
+            ev.type = GuiEventType.MOUSE_CLICK;
             ev.widget_id = m.widget_id;
             ev.button = m.button;
             ev.x = m.x; ev.y = m.y;
@@ -26,7 +26,7 @@ private bool decode_gui_event(const(IpcHeader)* h, const(ubyte)* payload,
             if (h.length < GuiListviewChanged.sizeof) return false;
             GuiListviewChanged m;
             memcpy(&m, payload, GuiListviewChanged.sizeof);
-            ev.kind = GuiEventKind.LISTVIEW_CHANGED;
+            ev.type = GuiEventType.LISTVIEW_CHANGED;
             ev.widget_id = m.widget_id;
             ev.selected_index = m.selected_index;
             return true;
@@ -35,7 +35,7 @@ private bool decode_gui_event(const(IpcHeader)* h, const(ubyte)* payload,
             if (h.length < GuiListItemActivated.sizeof) return false;
             GuiListItemActivated m;
             memcpy(&m, payload, GuiListItemActivated.sizeof);
-            ev.kind = GuiEventKind.LIST_ITEM_ACTIVATED;
+            ev.type = GuiEventType.LIST_ITEM_ACTIVATED;
             ev.widget_id = m.widget_id;
             ev.index = m.index;
             return true;
@@ -44,7 +44,7 @@ private bool decode_gui_event(const(IpcHeader)* h, const(ubyte)* payload,
             if (h.length < GuiKeyEvent.sizeof) return false;
             GuiKeyEvent m;
             memcpy(&m, payload, GuiKeyEvent.sizeof);
-            ev.kind = GuiEventKind.KEY_EVENT;
+            ev.type = GuiEventType.KEY_EVENT;
             ev.codepoint = m.codepoint;
             ev.key = m.key;
             return true;
@@ -53,7 +53,7 @@ private bool decode_gui_event(const(IpcHeader)* h, const(ubyte)* payload,
             if (h.length < GuiButtonActivated.sizeof) return false;
             GuiButtonActivated m;
             memcpy(&m, payload, GuiButtonActivated.sizeof);
-            ev.kind = GuiEventKind.BUTTON_ACTIVATED;
+            ev.type = GuiEventType.BUTTON_ACTIVATED;
             ev.widget_id = m.widget_id;
             return true;
         }

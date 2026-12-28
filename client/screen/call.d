@@ -104,7 +104,7 @@ private void end_call(CallScreen* st) {
 
 private void on_event(void* ctx, Client* cli, const(GuiEvent)* ev) {
     CallScreen* st = cast(CallScreen*)ctx;
-    if (ev.kind == GuiEventKind.MOUSE_CLICK &&
+    if (ev.type == GuiEventType.MOUSE_CLICK &&
         ev.widget_id == WIDGET_ID_ENDCALL) {
         end_call(st);
         fprintf(stderr, "[Call] Вызов завершён (%s, %s)\n",
