@@ -219,6 +219,30 @@ void server_activate_selected_widget(ClientSlot* slot) {
     scene_walk_nodes(slot.snapshot, &activate_cb, &ac);
 }
 
+private struct ButtonActivateCtx {
+    ClientSlot* slot;
+};
+
+private bool button_activate_cb(void* ctx, Scene* scene, uint32_t off,
+                                WidgetNode* n) {
+    cast(void)scene; cast(void)off;
+    ButtonActivateCtx* bc = cast(ButtonActivateCtx*)ctx;
+    if (n.type == WIDGET_BUTTON && n.widget_id != WIDGET_ID_NONE &&
+        n.size >= ButtonWidget.sizeof) {
+        send_button_activated(bc.slot, n.widget_id);
+        return true;
+    }
+    return false;
+}
+
+void server_activate_button(ClientSlot* slot) {
+    if (!slot || !slot.snapshot) return;
+    ButtonActivateCtx bc;
+    memset(&bc, 0, ButtonActivateCtx.sizeof);
+    bc.slot = slot;
+    scene_walk_nodes(slot.snapshot, &button_activate_cb, &bc);
+}
+
 private bool textline_cb(void* ctx, Scene* scene, uint32_t off, WidgetNode* n) {
     cast(void)scene; cast(void)off;
     if (n.type == WIDGET_TEXTLINE && n.size >= TextlineWidget.sizeof) {

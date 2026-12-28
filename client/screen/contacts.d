@@ -246,10 +246,10 @@ private void render_screen(void* ctx, Client* cli) {
 
 private void on_event(void* ctx, Client* cli, const(GuiEvent)* ev) {
     ContactsScreen* st = cast(ContactsScreen*)ctx;
-    if (ev.kind == GuiEventKind.MOUSE_CLICK &&
+    if ((ev.kind == GuiEventKind.MOUSE_CLICK ||
+         ev.kind == GuiEventKind.BUTTON_ACTIVATED) &&
         ev.widget_id == WIDGET_ID_ADD_BTN) {
-        fprintf(stderr, "[Contacts] Button 'Добавить' clicked (%.0f,%.0f)\n",
-                ev.x, ev.y);
+        fprintf(stderr, "[Contacts] Button 'Добавить' activated\n");
         launch_add_contact_screen();
     } else if (ev.kind == GuiEventKind.LISTVIEW_CHANGED) {
         if (ev.widget_id == WIDGET_ID_CONTACTS &&

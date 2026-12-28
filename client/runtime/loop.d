@@ -49,6 +49,14 @@ private bool decode_gui_event(const(IpcHeader)* h, const(ubyte)* payload,
             ev.key = m.key;
             return true;
         }
+        case GUI_MSG_BUTTON_ACTIVATED: {
+            if (h.length < GuiButtonActivated.sizeof) return false;
+            GuiButtonActivated m;
+            memcpy(&m, payload, GuiButtonActivated.sizeof);
+            ev.kind = GuiEventKind.BUTTON_ACTIVATED;
+            ev.widget_id = m.widget_id;
+            return true;
+        }
         default:
             return false;
     }

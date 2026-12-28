@@ -156,6 +156,8 @@ void server_input_key(Server* s, int key) {
         }
     } else if (key == SDLK_RETURN || key == SDLK_KP_ENTER) {
         if (slot) server_activate_selected_widget(slot);
+    } else if (key == SDLK_INSERT) {
+        if (slot) server_activate_button(slot);
     }
 }
 

@@ -30,7 +30,8 @@ enum GuiEventKind {
     MOUSE_CLICK,
     LISTVIEW_CHANGED,
     LIST_ITEM_ACTIVATED,
-    KEY_EVENT
+    KEY_EVENT,
+    BUTTON_ACTIVATED
 }
 
 struct GuiEvent {

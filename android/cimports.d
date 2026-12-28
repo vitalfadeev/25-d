@@ -116,13 +116,14 @@ struct GuiFontInfo { uint32_t cid; uint32_t proto_ver; }
 struct GuiMouseClick { int32_t widget_id; uint8_t button; uint8_t[3] pad; float x; float y; }
 struct GuiListviewChanged { int32_t widget_id; int32_t selected_index; }
 struct GuiListItemActivated { int32_t widget_id; int32_t index; }
+struct GuiButtonActivated { int32_t widget_id; }
 struct GuiKeyEvent { uint32_t codepoint; uint32_t key; }
 struct GuiImageInfo { uint32_t w; uint32_t h; uint32_t stride; uint32_t fmt; }
 
 enum uint GUI_MSG_ATTACH_SCENE=1, GUI_MSG_ATTACH_IMAGE=2, GUI_MSG_COMMIT=3, GUI_MSG_FOCUS=4,
           GUI_MSG_FONT_INFO=5, GUI_MSG_MOUSE_CLICK=6, GUI_MSG_LISTVIEW_CHANGED=7,
           GUI_MSG_LIST_ITEM_ACTIVATED=8, GUI_MSG_KEY_EVENT=9, GUI_MSG_HELLO=10,
-          GUI_MSG_REQUEST_FONT_INFO=11;
+          GUI_MSG_REQUEST_FONT_INFO=11, GUI_MSG_BUTTON_ACTIVATED=12;
 enum uint KEY_NONE=0, KEY_BACKSPACE=0x08, KEY_TAB=0x09;
 enum int WIDGET_ID_NONE = -1;
 
@@ -298,6 +299,7 @@ enum int SDL_BUTTON_LEFT=1;
 enum uint SDLK_ESCAPE=0x1B; enum uint SDLK_BACKSPACE=0x08; enum uint SDLK_TAB=0x09; enum uint SDLK_RETURN=0x0D;
 enum uint SDLK_SPACE=0x20; enum uint SDLK_UP=0x40000052; enum uint SDLK_DOWN=0x40000051; enum uint SDLK_RIGHT=0x4000004F; enum uint SDLK_LEFT=0x40000050;
 enum uint SDLK_HOME=0x4000004A; enum uint SDLK_END=0x4000004D; enum uint SDLK_KP_ENTER=0x40000058;
+enum uint SDLK_INSERT=0x40000049;
 
 bool SDL_Init(uint flags); void SDL_Quit(); const(char)* SDL_GetError();
 SDL_Window* SDL_CreateWindow(const char*, int, int, ulong); void SDL_DestroyWindow(SDL_Window*);

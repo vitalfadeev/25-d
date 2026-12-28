@@ -60,6 +60,14 @@ void send_list_item_activated(ClientSlot* slot, int32_t widget_id,
                    GuiListItemActivated.sizeof, -1);
 }
 
+void send_button_activated(ClientSlot* slot, int32_t widget_id) {
+    if (!slot || !slot.active || slot.sock_fd < 0) return;
+    GuiButtonActivated msg;
+    msg.widget_id = widget_id;
+    ipc_send_frame(slot.sock_fd, GUI_MSG_BUTTON_ACTIVATED, &msg,
+                   GuiButtonActivated.sizeof, -1);
+}
+
 void send_key_event(ClientSlot* slot, uint32_t codepoint, uint32_t key) {
     if (!slot || !slot.active || slot.sock_fd < 0) return;
     GuiKeyEvent msg;
