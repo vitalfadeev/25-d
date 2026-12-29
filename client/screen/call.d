@@ -54,7 +54,7 @@ private void render_screen(void* ctx, Client* cli) {
     /* Контент карточки: сверху статус/имя/номер, снизу кнопка. */
     WidgetNode* col = scene_layout_begin(
         cli, LAYOUT_COLUMN, LAYOUT_ALIGN_START, LAYOUT_ALIGN_CENTER,
-        24.0f, 30.0f, 24.0f, 0.0f, 0.0f);
+        24.0f, 32.0f, 24.0f, 0.0f, 0.0f);
     scene_node_set_size(col, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
 
     WidgetNode* t1 = scene_add_text_ex(
@@ -64,7 +64,7 @@ private void render_screen(void* ctx, Client* cli) {
 
     WidgetNode* gap1 = scene_layout_begin(cli, LAYOUT_COLUMN,
         LAYOUT_ALIGN_START, LAYOUT_ALIGN_START, 0,0,0,0, 0);
-    scene_node_set_size(gap1, SIZE_FILL, 0.0f, SIZE_FIXED, 18.0f);
+    scene_node_set_size(gap1, SIZE_FILL, 0.0f, SIZE_FIXED, 16.0f);
     scene_layout_end(cli);
 
     WidgetNode* t2 = scene_add_text_ex(
