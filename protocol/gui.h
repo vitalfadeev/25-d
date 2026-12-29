@@ -26,6 +26,7 @@ enum {
 #define KEY_NONE       0
 #define KEY_BACKSPACE  0x08
 #define KEY_TAB        0x09
+#define KEY_ESCAPE     0x1B
 
 /* Универсальный «нет id / не интерактивный виджет». */
 #define WIDGET_ID_NONE (-1)

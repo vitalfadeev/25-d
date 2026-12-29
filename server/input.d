@@ -121,7 +121,12 @@ void server_input_key(Server* s, int key) {
                ? scene_has_textline(slot.snapshot) : 0;
 
     if (key == SDLK_ESCAPE) {
-        s.running = 0;
+        int active_count = 0;
+        for (int i = 0; i < MAX_CLIENTS; i++) {
+            if (s.clients[i].active) active_count++;
+        }
+        if (active_count <= 1) s.running = 0;
+        else send_key_event(slot, 0, KEY_ESCAPE);
     } else if (key == SDLK_BACKSPACE && has_tl) {
         send_key_event(slot, 0, KEY_BACKSPACE);
     } else if (key == SDLK_TAB && has_tl) {

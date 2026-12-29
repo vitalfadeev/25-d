@@ -179,6 +179,11 @@ private void on_event(void* ctx, Client* cli, const(GuiEvent)* ev) {
             submit_contact(st);
         }
     } else if (ev.type == GuiEventType.KEY_EVENT) {
+        if (ev.key == KEY_ESCAPE) {
+            fprintf(stderr, "[NewContact] ESC — возврат к контактам\n");
+            cli.running = 0;
+            return;
+        }
         char* buf;
         size_t cap;
         if (st.focus == 0) { buf = st.name.ptr; cap = st.name.length; }
