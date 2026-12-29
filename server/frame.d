@@ -65,7 +65,7 @@ void server_accept_clients(Server* s) {
             s.clients[sl].sock_fd = -1;
             continue;
         }
-        s.active_slot = sl;
+        server_activate_slot(s, sl);
         fprintf(stderr, "[GuiServer] client #%u connected\n",
                 s.clients[sl].id);
     }
@@ -78,31 +78,11 @@ int server_process_socket(Server* s, int slot_index, uint32_t generation) {
     if (!slot.active || slot.generation != generation) return 0;
     s.redraw = 1;
 
-    if (process_client_frames(slot, slot_index, &s.active_slot,
-                              &s.need_upload, s.font_fd) > 0)
+    if (process_client_frames(slot, slot_index, s, s.font_fd) > 0)
         return 1;
 
     fprintf(stderr, "[GuiServer] client #%u disconnected\n", slot.id);
-    int old_fd = slot.sock_fd;
-    cb_poller_del(s.poller, old_fd, slot_index, slot.generation);
-    detach_scene(slot);
-    detach_image(slot);
-    close(old_fd);
-    slot.sock_fd = -1;
-    slot.active = 0;
-    slot.press_widget_id = WIDGET_ID_NONE;
-    slot.press_scene_id = 0;
-    slot.press_button = 0;
-    if (s.active_slot == slot_index) {
-        s.active_slot = -1;
-        for (int j = 0; j < MAX_CLIENTS; j++) {
-            if (s.clients[j].active) {
-                s.active_slot = j;
-                s.need_upload = 1;
-                break;
-            }
-        }
-    }
+    server_close_slot(s, slot_index);
     return 0;
 }
 

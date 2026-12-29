@@ -121,12 +121,13 @@ void server_input_key(Server* s, int key) {
                ? scene_has_textline(slot.snapshot) : 0;
 
     if (key == SDLK_ESCAPE) {
-        int active_count = 0;
-        for (int i = 0; i < MAX_CLIENTS; i++) {
-            if (s.clients[i].active) active_count++;
+        if (!slot) {
+            s.running = 0;
+        } else {
+            int active_count = s.active_order_len;
+            server_close_slot(s, s.active_slot);
+            if (active_count <= 1) s.running = 0;
         }
-        if (active_count <= 1) s.running = 0;
-        else send_key_event(slot, 0, KEY_ESCAPE);
     } else if (key == SDLK_BACKSPACE && has_tl) {
         send_key_event(slot, 0, KEY_BACKSPACE);
     } else if (key == SDLK_TAB && has_tl) {
@@ -136,8 +137,7 @@ void server_input_key(Server* s, int key) {
             for (int step = 1; step <= MAX_CLIENTS; step++) {
                 int c = (s.active_slot + step + MAX_CLIENTS) % MAX_CLIENTS;
                 if (s.clients[c].active) {
-                    s.active_slot = c;
-                    s.need_upload = 1;
+                    server_activate_slot(s, c);
                     break;
                 }
             }
