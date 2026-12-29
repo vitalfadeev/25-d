@@ -44,7 +44,7 @@ private void render_screen(void* ctx, Client* cli) {
     WidgetNode* card = scene_layout_begin(
         cli, LAYOUT_STACK, LAYOUT_ALIGN_START, LAYOUT_ALIGN_START,
         0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-    scene_node_set_size(card, SIZE_FILL, 0.0f, SIZE_FIXED, 400.0f);
+    scene_node_set_size(card, SIZE_FILL, 0.0f, SIZE_FIXED, 338.0f);
 
     WidgetNode* cbg = scene_add_rect(
         cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
@@ -54,7 +54,7 @@ private void render_screen(void* ctx, Client* cli) {
     /* Контент карточки: сверху статус/имя/номер, снизу кнопка. */
     WidgetNode* col = scene_layout_begin(
         cli, LAYOUT_COLUMN, LAYOUT_ALIGN_START, LAYOUT_ALIGN_CENTER,
-        24.0f, 70.0f, 24.0f, 0.0f, 0.0f);
+        24.0f, 30.0f, 24.0f, 0.0f, 0.0f);
     scene_node_set_size(col, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
 
     WidgetNode* t1 = scene_add_text_ex(
@@ -64,25 +64,13 @@ private void render_screen(void* ctx, Client* cli) {
 
     WidgetNode* gap1 = scene_layout_begin(cli, LAYOUT_COLUMN,
         LAYOUT_ALIGN_START, LAYOUT_ALIGN_START, 0,0,0,0, 0);
-    scene_node_set_size(gap1, SIZE_FILL, 0.0f, SIZE_FIXED, 22.0f);
+    scene_node_set_size(gap1, SIZE_FILL, 0.0f, SIZE_FIXED, 18.0f);
     scene_layout_end(cli);
 
     WidgetNode* t2 = scene_add_text_ex(
         cli, WIDGET_ID_NONE, st.contact_name, 1.35f, THEME_ROLE_TEXT, 1);
-    scene_node_set_size(t2, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
+    scene_node_set_size(t2, SIZE_FILL, 0.0f, SIZE_FIXED, 162.0f);
     scene_node_set_text_mode(t2, TEXT_MODE_WRAP);
-
-    WidgetNode* gap2 = scene_layout_begin(cli, LAYOUT_COLUMN,
-        LAYOUT_ALIGN_START, LAYOUT_ALIGN_START, 0,0,0,0, 0);
-    scene_node_set_size(gap2, SIZE_FILL, 0.0f, SIZE_FIXED, 14.0f);
-    scene_layout_end(cli);
-
-    /* Гибкий промежуток до кнопки. */
-    WidgetNode* spacer = scene_layout_begin(cli, LAYOUT_COLUMN,
-        LAYOUT_ALIGN_START, LAYOUT_ALIGN_START, 0,0,0,0, 0);
-    scene_node_set_size(spacer, SIZE_FILL, 0.0f, SIZE_FIXED, 52.0f);
-    scene_node_set_weight(spacer, 1.0f);
-    scene_layout_end(cli);
 
     WidgetNode* btn = scene_add_button(
         cli, WIDGET_ID_ENDCALL, 0.0f, 0.0f, 0.0f, 0.0f,
