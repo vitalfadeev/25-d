@@ -8,6 +8,9 @@ import client.runtime.loop;
 import client.runtime.session;
 import client.runtime.scene_writer;
 import client.links.phone;
+import ui = client.ui_kit.ui;
+import client.ui_kit.ui : Box, Text, Button, Rect, Spacer,
+    START, CENTER, STRETCH, TEXT, SUCCESS, DANGER, SURFACE, fill;
 /* цвета берутся из серверной темы (protocol/theme.h) */
 
 enum int WIDGET_ID_ENDCALL = 1;
@@ -23,63 +26,32 @@ private void render_screen(void* ctx, Client* cli) {
     CallScreen* st = cast(CallScreen*)ctx;
     scene_begin(cli);
 
-    /* Корень: колонка, как в contacts.d. */
-    WidgetNode* root = scene_layout_begin(
-        cli, LAYOUT_COLUMN, LAYOUT_ALIGN_START, LAYOUT_ALIGN_STRETCH,
-        0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-    scene_node_set_size(root, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
+    ui.build(cli, ui.column(Box(size: fill, cross: STRETCH),
+        ui.stack(Box(pad: 12, main: CENTER, cross: CENTER,
+                     w: fill, h: 120),
+            ui.text(st.contact_phone,
+                    Text(scale: (2.0f / 1.5f) * 1.25f,
+                         style: TEXT, textAlign: CENTER, w: fill))),
 
-    /* Header: номер телефона (точно как в contacts.d). */
-    WidgetNode* hdr = scene_layout_begin(
-        cli, LAYOUT_STACK, LAYOUT_ALIGN_CENTER, LAYOUT_ALIGN_CENTER,
-        12.0f, 12.0f, 12.0f, 12.0f, 0.0f);
-    scene_node_set_size(hdr, SIZE_FILL, 0.0f, SIZE_FIXED, 120.0f);
-    WidgetNode* htext = scene_add_text_ex(
-        cli, WIDGET_ID_NONE, st.contact_phone,
-        (2.0f / 1.5f) * 1.25f, THEME_ROLE_TEXT, 1);
-    scene_node_set_size(htext, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
-    scene_layout_end(cli);
+        ui.stack(Box(w: fill, h: 338),
+            ui.rect(Rect(style: SURFACE, radius: 16,
+                         w: fill, h: fill)),
 
-    /* Карточка: фиксированная высота, во всю ширину. */
-    WidgetNode* card = scene_layout_begin(
-        cli, LAYOUT_STACK, LAYOUT_ALIGN_START, LAYOUT_ALIGN_START,
-        0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-    scene_node_set_size(card, SIZE_FILL, 0.0f, SIZE_FIXED, 338.0f);
-
-    WidgetNode* cbg = scene_add_rect(
-        cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
-        16.0f, THEME_ROLE_SURFACE);
-    scene_node_set_size(cbg, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
-
-    /* Контент карточки: сверху статус/имя/номер, снизу кнопка. */
-    WidgetNode* col = scene_layout_begin(
-        cli, LAYOUT_COLUMN, LAYOUT_ALIGN_START, LAYOUT_ALIGN_CENTER,
-        24.0f, 32.0f, 24.0f, 0.0f, 0.0f);
-    scene_node_set_size(col, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
-
-    WidgetNode* t1 = scene_add_text_ex(
-        cli, WIDGET_ID_NONE, cast(const(char)*)"Идёт вызов...",
-        0.85f, THEME_ROLE_SUCCESS, 1);
-    scene_node_set_size(t1, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
-
-    WidgetNode* gap1 = scene_layout_begin(cli, LAYOUT_COLUMN,
-        LAYOUT_ALIGN_START, LAYOUT_ALIGN_START, 0,0,0,0, 0);
-    scene_node_set_size(gap1, SIZE_FILL, 0.0f, SIZE_FIXED, 16.0f);
-    scene_layout_end(cli);
-
-    WidgetNode* t2 = scene_add_text_ex(
-        cli, WIDGET_ID_NONE, st.contact_name, 1.35f, THEME_ROLE_TEXT, 1);
-    scene_node_set_size(t2, SIZE_FILL, 0.0f, SIZE_FIXED, 162.0f);
-    scene_node_set_text_mode(t2, TEXT_MODE_WRAP);
-
-    WidgetNode* btn = scene_add_button(
-        cli, WIDGET_ID_ENDCALL, 0.0f, 0.0f, 0.0f, 0.0f,
-        THEME_ROLE_BUTTON_DANGER, cast(const(char)*)"Завершить");
-    scene_node_set_size(btn, SIZE_FIXED, 280.0f, SIZE_FIXED, 52.0f);
-
-    scene_layout_end(cli);
-    scene_layout_end(cli);
-    scene_layout_end(cli);
+            ui.column(Box(main: START, cross: CENTER,
+                          pad_l: 24, pad_t: 32,
+                          pad_r: 24, pad_b: 0,
+                          w: fill, h: fill),
+                ui.text(cast(const(char)*)"Идёт вызов...",
+                        Text(scale: 0.85f, style: SUCCESS,
+                             textAlign: CENTER, w: fill)),
+                ui.spacer(Spacer(h: 16)),
+                ui.text(st.contact_name,
+                        Text(scale: 1.35f, style: TEXT,
+                             textAlign: CENTER, w: fill, h: 162,
+                             wrap: true)),
+                ui.button(WIDGET_ID_ENDCALL,
+                          cast(const(char)*)"Завершить",
+                          Button(style: DANGER, w: 280, h: 52))))));
 }
 
 private void end_call(CallScreen* st) {

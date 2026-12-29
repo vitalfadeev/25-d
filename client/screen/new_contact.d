@@ -9,6 +9,9 @@ import client.runtime.loop;
 import client.runtime.session;
 import client.runtime.scene_writer;
 import client.links.contact;
+import ui = client.ui_kit.ui;
+import client.ui_kit.ui : Box, Text, Button, Textline, Spacer,
+    START, CENTER, STRETCH, TEXT, MUTED, INPUT, PRIMARY, fill;
 /* цвета берутся из серверной темы (protocol/theme.h) */
 import ui_core.text;
 
@@ -94,76 +97,50 @@ private void submit_contact(NewContactScreen* st) {
 
 /* ======================== Вёрстка ======================== */
 
-private WidgetNode* spacer(Client* cli, float h) {
-    /* Пустой контейнер-разделитель без отрисовки. */
-    WidgetNode* r = scene_layout_begin(cli, LAYOUT_COLUMN,
-        LAYOUT_ALIGN_START, LAYOUT_ALIGN_START, 0,0,0,0, 0);
-    scene_node_set_size(r, SIZE_FILL, 0.0f, SIZE_FIXED, h);
-    scene_layout_end(cli);
-    return r;
-}
-
 private void render_screen(void* ctx, Client* cli) {
     NewContactScreen* st = cast(NewContactScreen*)ctx;
     scene_begin(cli);
 
     /* Компоновка по макету: поля формы с фиксированными отступами. */
-    WidgetNode* root = scene_layout_begin(
-        cli, LAYOUT_COLUMN, LAYOUT_ALIGN_START, LAYOUT_ALIGN_STRETCH,
-        24.0f, 50.0f, 24.0f, 24.0f, 0.0f);
-    scene_node_set_size(root, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
+    ui.build(cli, ui.column(
+        Box(main: START, cross: STRETCH,
+            pad_l: 24, pad_t: 50, pad_r: 24, pad_b: 24,
+            size: fill),
+        ui.text(cast(const(char)*)"Новый контакт",
+                Text(scale: 1.2f, style: TEXT,
+                     textAlign: CENTER, w: fill)),
 
-    WidgetNode* title = scene_add_text_ex(
-        cli, WIDGET_ID_NONE, cast(const(char)*)"Новый контакт",
-        1.2f, THEME_ROLE_TEXT, 1);
-    scene_node_set_size(title, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
+        ui.spacer(Spacer(h: 54)),
 
-    spacer(cli, 54.0f);
+        ui.text(cast(const(char)*)"Имя",
+                Text(scale: 0.85f, style: MUTED)),
 
-    WidgetNode* name_label = scene_add_text_ex(
-        cli, WIDGET_ID_NONE, cast(const(char)*)"Имя",
-        0.85f, THEME_ROLE_TEXT_MUTED, 0);
-    scene_node_set_size(name_label, SIZE_WRAP, 0.0f, SIZE_WRAP, 0.0f);
+        ui.spacer(Spacer(h: 14)),
 
-    spacer(cli, 14.0f);
+        ui.textline(WIDGET_ID_NAME, st.name.ptr,
+                    Textline(style: INPUT, focused: st.focus == 0,
+                             w: fill, h: 58)),
 
-    WidgetNode* fld_name = scene_add_textline(
-        cli, WIDGET_ID_NAME, 0.0f, 0.0f, 0.0f, 0.0f,
-        THEME_ROLE_INPUT,
-        st.focus == 0, st.name.ptr);
-    scene_node_set_size(fld_name, SIZE_FILL, 0.0f, SIZE_FIXED, 58.0f);
+        ui.spacer(Spacer(h: 32)),
 
-    spacer(cli, 32.0f);
+        ui.text(cast(const(char)*)"Телефон",
+                Text(scale: 0.85f, style: MUTED)),
 
-    WidgetNode* phone_label = scene_add_text_ex(
-        cli, WIDGET_ID_NONE, cast(const(char)*)"Телефон",
-        0.85f, THEME_ROLE_TEXT_MUTED, 0);
-    scene_node_set_size(phone_label, SIZE_WRAP, 0.0f, SIZE_WRAP, 0.0f);
+        ui.spacer(Spacer(h: 10)),
 
-    spacer(cli, 10.0f);
+        ui.textline(WIDGET_ID_PHONE, st.phone.ptr,
+                    Textline(style: INPUT, focused: st.focus == 1,
+                             w: fill, h: 58)),
 
-    WidgetNode* fld_phone = scene_add_textline(
-        cli, WIDGET_ID_PHONE, 0.0f, 0.0f, 0.0f, 0.0f,
-        THEME_ROLE_INPUT,
-        st.focus == 1, st.phone.ptr);
-    scene_node_set_size(fld_phone, SIZE_FILL, 0.0f, SIZE_FIXED, 58.0f);
+        ui.spacer(Spacer(h: 36)),
 
-    spacer(cli, 36.0f);
+        ui.button(WIDGET_ID_ADD, cast(const(char)*)"Сохранить",
+                  Button(style: PRIMARY, w: fill, h: 54)),
 
-    WidgetNode* btn = scene_add_button(
-        cli, WIDGET_ID_ADD, 0.0f, 0.0f, 0.0f, 0.0f,
-        THEME_ROLE_BUTTON_PRIMARY,
-        cast(const(char)*)"Сохранить");
-    scene_node_set_size(btn, SIZE_FILL, 0.0f, SIZE_FIXED, 54.0f);
-
-    if (st.status[0]) {
-        spacer(cli, 12.0f);
-        WidgetNode* status = scene_add_text_ex(cli, WIDGET_ID_NONE, st.status.ptr,
-                                               0.85f, st.status_role, 0);
-        scene_node_set_size(status, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
-    }
-
-    scene_layout_end(cli);
+        ui.when(st.status[0] != '\0',
+            ui.spacer(Spacer(h: 12)),
+            ui.text(st.status.ptr,
+                    Text(scale: 0.85f, style: st.status_role, w: fill)))));
 }
 
 /* ======================== События ======================== */

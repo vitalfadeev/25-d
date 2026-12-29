@@ -59,7 +59,7 @@ CLIENT_RUNTIME_SRCS := client/runtime/types.d client/runtime/scene_writer.d \
                        client/runtime/session.d client/runtime/loop.d \
                        $(CORE_SRCS) $(SYS_SRCS) cimports.c
 CLIENT_LINKS_SRCS := client/links/contact.d client/links/phone.d
-UIKIT_SRCS := client/ui_kit/theme.d client/ui_kit/layout.d
+UIKIT_SRCS := client/ui_kit/theme.d client/ui_kit/layout.d client/ui_kit/ui.d
 CLIENT_HEADERS := $(wildcard protocol/*.h) cimports.c
 
 # Клиенты — с оптимизацией под размер

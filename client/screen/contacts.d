@@ -9,6 +9,9 @@ import client.runtime.session;
 import client.runtime.scene_writer;
 import client.links.contact;
 import client.links.phone;
+import ui = client.ui_kit.ui;
+import client.ui_kit.ui : Box, Row, Text, Button, ListView,
+    CENTER, STRETCH, TEXT, NEUTRAL, fill, weight;
 /* цвета берутся из серверной темы (protocol/theme.h) */
 import ui_widget.style;
 
@@ -199,49 +202,32 @@ private void render_screen(void* ctx, Client* cli) {
     ContactsScreen* st = cast(ContactsScreen*)ctx;
     scene_begin(cli);
 
-    WidgetNode* root = scene_layout_begin(
-        cli, LAYOUT_COLUMN, LAYOUT_ALIGN_START, LAYOUT_ALIGN_STRETCH,
-        0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-    scene_node_set_size(root, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
-
     const(char)* header = cast(const(char)*)"Номер телефона";
     if (st.selected_index >= 0 && st.selected_index < st.count &&
         st.contacts[st.selected_index].phone[0] != '\0') {
         header = st.contacts[st.selected_index].phone.ptr;
     }
 
-    WidgetNode* hdr = scene_layout_begin(
-        cli, LAYOUT_STACK, LAYOUT_ALIGN_CENTER, LAYOUT_ALIGN_CENTER,
-        12.0f, 12.0f, 12.0f, 12.0f, 0.0f);
-    scene_node_set_size(hdr, SIZE_FILL, 0.0f, SIZE_FIXED, HEADER_H);
-    WidgetNode* htext = scene_add_text_ex(
-        cli, WIDGET_ID_NONE, header,
-        (2.0f / 1.5f) * 1.25f, THEME_ROLE_TEXT, 1);
-    scene_node_set_size(htext, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
-    scene_layout_end(cli);
+    ui.build(cli, ui.column(Box(size: fill, cross: STRETCH),
+        ui.stack(Box(pad: 12, main: CENTER, cross: CENTER,
+                     w: fill, h: HEADER_H),
+            ui.text(header,
+                    Text(scale: (2.0f / 1.5f) * 1.25f,
+                         style: TEXT, textAlign: CENTER, w: fill))),
 
-    WidgetNode* lv = scene_add_listview(
-        cli, WIDGET_ID_CONTACTS, 0.0f, 0.0f, 0.0f, 0.0f,
-        THEME_ROLE_LISTVIEW,
-        st.selected_index, st.contact_ptrs.ptr, st.count);
-    scene_node_set_size(lv, SIZE_FILL, 0.0f, SIZE_WEIGHT, 0.0f);
-    scene_node_set_weight(lv, 1.0f);
-    scene_node_set_limits(lv, 0.0f,
-                          LV_ROW_H + 2.0f * LV_BORDER, 0.0f, 0.0f);
+        ui.listView(WIDGET_ID_CONTACTS,
+                    st.contact_ptrs[0 .. st.count],
+                    ListView(selected: st.selected_index,
+                             w: fill, h: weight(1),
+                             minH: LV_ROW_H + 2.0f * LV_BORDER)),
 
-    WidgetNode* bottom = scene_layout_begin(
-        cli, LAYOUT_ROW, LAYOUT_ALIGN_START, LAYOUT_ALIGN_STRETCH,
-        0.0f, ADD_BTN_MARGIN,
-        0.0f, ADD_BTN_MARGIN, 0.0f);
-    scene_node_set_size(bottom, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
-    WidgetNode* btn = scene_add_button_glass(
-        cli, WIDGET_ID_ADD_BTN, 0.0f, 0.0f, 0.0f, 0.0f,
-        THEME_ROLE_BUTTON_NEUTRAL,
-        cast(const(char)*)"Добавить", 0.5f);
-    scene_node_set_size(btn, SIZE_FILL, 0.0f, SIZE_FIXED, ADD_BTN_H);
-    scene_layout_end(cli);
-
-    scene_layout_end(cli);
+        ui.row(Row(cross: STRETCH,
+                   pad_t: ADD_BTN_MARGIN, pad_b: ADD_BTN_MARGIN,
+                   w: fill),
+            ui.button(WIDGET_ID_ADD_BTN,
+                      cast(const(char)*)"Добавить",
+                      Button(style: NEUTRAL, w: fill, h: ADD_BTN_H,
+                             glass: 0.5f)))));
 }
 
 private void on_event(void* ctx, Client* cli, const(GuiEvent)* ev) {

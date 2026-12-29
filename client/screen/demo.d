@@ -8,6 +8,10 @@ import client.runtime.loop;
 import client.runtime.session;
 import client.runtime.scene_writer;
 import client.runtime.image;
+import ui = client.ui_kit.ui;
+import client.ui_kit.ui : Box, Row, Text, Button, ListView, Rect, Image,
+    CENTER, STRETCH, SPACE_BETWEEN, TEXT, TEXT_SOFT, MUTED, SUCCESS,
+    PRIMARY, INFO, DANGER, SURFACE, fill, weight;
 /* цвета берутся из серверной темы (protocol/theme.h) */
 
 enum int WIDGET_ID_BTN_PAY  = 0;
@@ -66,97 +70,52 @@ private void render_screen(void* ctx, Client* cli) {
 
     scene_begin(cli);
 
-    WidgetNode* root = scene_layout_begin(
-        cli, LAYOUT_COLUMN, LAYOUT_ALIGN_START, LAYOUT_ALIGN_STRETCH,
-        16.0f, 16.0f, 16.0f, 16.0f, 12.0f);
-    scene_node_set_size(root, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
+    ui.build(cli, ui.column(Box(pad: 16, gap: 12, cross: STRETCH,
+                                size: fill),
+        /* Шапка: фон + строка с заголовком и часами */
+        ui.stack(Box(main: CENTER, cross: CENTER, w: fill, h: 64),
+            ui.rect(Rect(style: SURFACE, size: fill)),
+            ui.row(Row(main: SPACE_BETWEEN, cross: CENTER,
+                       pad_x: 16, gap: 8, w: fill, h: fill),
+                ui.text(cast(const(char)*)"ТЕРМИНАЛ САМООБСЛУЖИВАНИЯ",
+                        Text(scale: 1.0f, style: TEXT)),
+                ui.text(clock_str.ptr,
+                        Text(scale: 1.0f, style: SUCCESS)))),
 
-    /* Шапка: фон + строка с заголовком и часами */
-    WidgetNode* header = scene_layout_begin(
-        cli, LAYOUT_STACK, LAYOUT_ALIGN_CENTER, LAYOUT_ALIGN_CENTER,
-        0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-    scene_node_set_size(header, SIZE_FILL, 0.0f, SIZE_FIXED, 64.0f);
-    WidgetNode* hbg = scene_add_rect(
-        cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
-        0.0f, THEME_ROLE_SURFACE);
-    scene_node_set_size(hbg, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
-    WidgetNode* hrow = scene_layout_begin(
-        cli, LAYOUT_ROW, LAYOUT_ALIGN_SPACE_BETWEEN, LAYOUT_ALIGN_CENTER,
-        16.0f, 0.0f, 16.0f, 0.0f, 8.0f);
-    scene_node_set_size(hrow, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
-    scene_add_text_ex(cli, WIDGET_ID_NONE,
-                      cast(const(char)*)"ТЕРМИНАЛ САМООБСЛУЖИВАНИЯ",
-                      1.0f, THEME_ROLE_TEXT, 0);
-    scene_add_text_ex(cli, WIDGET_ID_NONE, clock_str.ptr,
-                      1.0f, THEME_ROLE_SUCCESS, 0);
-    scene_layout_end(cli);
-    scene_layout_end(cli);
+        /* Карточка с поясняющим текстом */
+        ui.stack(Box(main: CENTER, cross: CENTER, w: fill),
+            ui.rect(Rect(style: SURFACE, radius: 12,
+                         w: fill, h: fill)),
+            ui.column(Box(pad: 16, gap: 6, w: fill, h: fill),
+                ui.text(cast(const(char)*)
+                        "Прямоугольники + виджеты на стороне сервера (ES 3.0)",
+                        Text(scale: 0.85f, style: TEXT_SOFT)),
+                ui.text(cast(const(char)*)
+                        "Button и ListView раскладываются в rects + glyphs",
+                        Text(scale: 0.80f, style: MUTED)))),
 
-    /* Карточка с поясняющим текстом */
-    WidgetNode* card = scene_layout_begin(
-        cli, LAYOUT_STACK, LAYOUT_ALIGN_CENTER, LAYOUT_ALIGN_CENTER,
-        0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
-    scene_node_set_size(card, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
-    WidgetNode* cbg = scene_add_rect(
-        cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f,
-        12.0f, THEME_ROLE_SURFACE);
-    scene_node_set_size(cbg, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
-    WidgetNode* ccol = scene_layout_begin(
-        cli, LAYOUT_COLUMN, LAYOUT_ALIGN_START, LAYOUT_ALIGN_START,
-        16.0f, 16.0f, 16.0f, 16.0f, 6.0f);
-    scene_node_set_size(ccol, SIZE_FILL, 0.0f, SIZE_FILL, 0.0f);
-    scene_add_text_ex(cli, WIDGET_ID_NONE,
-                      cast(const(char)*)"Прямоугольники + виджеты на стороне сервера (ES 3.0)",
-                      0.85f, THEME_ROLE_TEXT_SOFT, 0);
-    scene_add_text_ex(cli, WIDGET_ID_NONE,
-                      cast(const(char)*)"Button и ListView раскладываются в rects + glyphs",
-                      0.80f, THEME_ROLE_TEXT_MUTED, 0);
-    scene_layout_end(cli);
-    scene_layout_end(cli);
+        /* Кнопки */
+        ui.column(Box(gap: 12, cross: STRETCH, w: fill),
+            ui.row(Row(gap: 12, w: fill),
+                ui.button(WIDGET_ID_BTN_PAY,
+                          cast(const(char)*)"Оплатить",
+                          Button(style: PRIMARY,
+                                 w: weight(1), h: 56)),
+                ui.button(WIDGET_ID_BTN_REC,
+                          cast(const(char)*)"Печать чека",
+                          Button(style: INFO,
+                                 w: weight(1), h: 56))),
+            ui.button(WIDGET_ID_BTN_CAN,
+                      cast(const(char)*)"Отмена операции",
+                      Button(style: DANGER, w: fill, h: 56))),
 
-    /* Кнопки */
-    WidgetNode* btns = scene_layout_begin(
-        cli, LAYOUT_COLUMN, LAYOUT_ALIGN_START, LAYOUT_ALIGN_STRETCH,
-        0.0f, 0.0f, 0.0f, 0.0f, 12.0f);
-    scene_node_set_size(btns, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
-    WidgetNode* brow = scene_layout_begin(
-        cli, LAYOUT_ROW, LAYOUT_ALIGN_START, LAYOUT_ALIGN_START,
-        0.0f, 0.0f, 0.0f, 0.0f, 12.0f);
-    scene_node_set_size(brow, SIZE_FILL, 0.0f, SIZE_WRAP, 0.0f);
-    WidgetNode* bpay = scene_add_button(
-        cli, WIDGET_ID_BTN_PAY, 0.0f, 0.0f, 0.0f, 0.0f,
-        THEME_ROLE_BUTTON_PRIMARY,
-        cast(const(char)*)"Оплатить");
-    scene_node_set_size(bpay, SIZE_WEIGHT, 0.0f, SIZE_FIXED, 56.0f);
-    scene_node_set_weight(bpay, 1.0f);
-    WidgetNode* brec = scene_add_button(
-        cli, WIDGET_ID_BTN_REC, 0.0f, 0.0f, 0.0f, 0.0f,
-        THEME_ROLE_BUTTON_INFO, cast(const(char)*)"Печать чека");
-    scene_node_set_size(brec, SIZE_WEIGHT, 0.0f, SIZE_FIXED, 56.0f);
-    scene_node_set_weight(brec, 1.0f);
-    scene_layout_end(cli);
-    WidgetNode* bcan = scene_add_button(
-        cli, WIDGET_ID_BTN_CAN, 0.0f, 0.0f, 0.0f, 0.0f,
-        THEME_ROLE_BUTTON_DANGER, cast(const(char)*)"Отмена операции");
-    scene_node_set_size(bcan, SIZE_FILL, 0.0f, SIZE_FIXED, 56.0f);
-    scene_layout_end(cli);
+        /* Список: занимает оставшуюся высоту */
+        ui.listView(WIDGET_ID_LISTVIEW, demo_items[],
+                    ListView(selected: st.selected_index,
+                             w: fill, h: weight(1), minH: 120)),
 
-    /* Список: занимает оставшуюся высоту */
-    WidgetNode* lv = scene_add_listview(
-        cli, WIDGET_ID_LISTVIEW, 0.0f, 0.0f, 0.0f, 0.0f,
-        THEME_ROLE_LISTVIEW,
-        st.selected_index, demo_items.ptr, DEMO_ITEM_COUNT);
-    scene_node_set_size(lv, SIZE_FILL, 0.0f, SIZE_WEIGHT, 0.0f);
-    scene_node_set_weight(lv, 1.0f);
-    scene_node_set_limits(lv, 0.0f, 120.0f, 0.0f, 0.0f);
-
-    if (cli.img_loaded) {
-        WidgetNode* img = scene_add_image(
-            cli, WIDGET_ID_NONE, 0.0f, 0.0f, 0.0f, 0.0f);
-        scene_node_set_size(img, SIZE_FILL, 0.0f, SIZE_FIXED, 200.0f);
-    }
-
-    scene_layout_end(cli);
+        ui.when(cli.img_loaded != 0,
+            ui.image(Image(w: fill, h: 200)))));
 }
 
 private void on_event(void* ctx, Client* cli, const(GuiEvent)* ev) {
