@@ -209,8 +209,7 @@ private void render_screen(void* ctx, Client* cli) {
 
     ui.build(cli, ui.column(fill, STRETCH,
         ui.stack(fill, HEADER_H, CENTER, CENTER, 12,
-            ui.text(header, (2.0f / 1.5f) * 1.25f,
-                    TEXT, CENTER, fill)),
+            ui.text(header, (2.0f / 1.5f) * 1.25f, TEXT, CENTER, fill)),
 
         ui.listView(WIDGET_ID_CONTACTS,
                     st.contact_ptrs[0 .. st.count],

@@ -118,8 +118,7 @@ private void render_screen(void* ctx, Client* cli) {
         ui.button(WIDGET_ID_ADD, "Сохранить", PRIMARY, fill, 54),
         ui.when(st.status[0] != '\0',
             ui.spacer(12),
-            ui.text(st.status.ptr, 0.85f, st.status_role,
-                    START, fill))));
+            ui.text(st.status.ptr, 0.85f, st.status_role, START, fill))));
 }
 
 /* ======================== События ======================== */

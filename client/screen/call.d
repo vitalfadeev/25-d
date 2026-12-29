@@ -27,20 +27,15 @@ private void render_screen(void* ctx, Client* cli) {
 
     ui.build(cli, ui.column(fill, STRETCH,
         ui.stack(fill, 120, CENTER, CENTER, 12,
-            ui.text(st.contact_phone, (2.0f / 1.5f) * 1.25f,
-                    TEXT, CENTER, fill)),
+            ui.text(st.contact_phone, (2.0f / 1.5f) * 1.25f, TEXT, CENTER, fill)),
 
         ui.stack(fill, 338,
             ui.rect(SURFACE, 16, fill, fill),
-
             ui.column(fill, fill, START, CENTER, 24, 32, 24, 0,
-                ui.text("Идёт вызов...", 0.85f,
-                        SUCCESS, CENTER, fill),
+                ui.text("Идёт вызов...", 0.85f, SUCCESS, CENTER, fill),
                 ui.spacer(16),
-                ui.text(st.contact_name, 1.35f, TEXT,
-                        CENTER, fill, 162, true),
-                ui.button(WIDGET_ID_ENDCALL, "Завершить",
-                          DANGER, 280, 52)))));
+                ui.text(st.contact_name, 1.35f, TEXT, CENTER, fill, 162, true),
+                ui.button(WIDGET_ID_ENDCALL, "Завершить", DANGER, 280, 52)))));
 }
 
 private void end_call(CallScreen* st) {
