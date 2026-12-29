@@ -10,7 +10,7 @@ import client.runtime.session;
 import client.runtime.scene_writer;
 import client.links.contact;
 import ui = client.ui_kit.ui;
-import client.ui_kit.ui : Box, Text, Button, Textline, Spacer,
+import client.ui_kit.ui : Box,
     START, CENTER, STRETCH, TEXT, MUTED, INPUT, PRIMARY, fill;
 /* цвета берутся из серверной темы (protocol/theme.h) */
 import ui_core.text;
@@ -102,45 +102,24 @@ private void render_screen(void* ctx, Client* cli) {
     scene_begin(cli);
 
     /* Компоновка по макету: поля формы с фиксированными отступами. */
-    ui.build(cli, ui.column(
-        Box(main: START, cross: STRETCH,
-            pad_l: 24, pad_t: 50, pad_r: 24, pad_b: 24,
-            size: fill),
-        ui.text(cast(const(char)*)"Новый контакт",
-                Text(scale: 1.2f, style: TEXT,
-                     textAlign: CENTER, w: fill)),
-
-        ui.spacer(Spacer(h: 54)),
-
-        ui.text(cast(const(char)*)"Имя",
-                Text(scale: 0.85f, style: MUTED)),
-
-        ui.spacer(Spacer(h: 14)),
-
+    ui.build(cli, ui.column(fill, fill, START, STRETCH, 24, 50, 24, 24,
+        ui.text("Новый контакт", 1.2f, TEXT, CENTER, fill),
+        ui.spacer(54),
+        ui.text("Имя", 0.85f, MUTED),
+        ui.spacer(14),
         ui.textline(WIDGET_ID_NAME, st.name.ptr,
-                    Textline(style: INPUT, focused: st.focus == 0,
-                             w: fill, h: 58)),
-
-        ui.spacer(Spacer(h: 32)),
-
-        ui.text(cast(const(char)*)"Телефон",
-                Text(scale: 0.85f, style: MUTED)),
-
-        ui.spacer(Spacer(h: 10)),
-
+                    INPUT, st.focus == 0, fill, 58),
+        ui.spacer(32),
+        ui.text("Телефон", 0.85f, MUTED),
+        ui.spacer(10),
         ui.textline(WIDGET_ID_PHONE, st.phone.ptr,
-                    Textline(style: INPUT, focused: st.focus == 1,
-                             w: fill, h: 58)),
-
-        ui.spacer(Spacer(h: 36)),
-
-        ui.button(WIDGET_ID_ADD, cast(const(char)*)"Сохранить",
-                  Button(style: PRIMARY, w: fill, h: 54)),
-
+                    INPUT, st.focus == 1, fill, 58),
+        ui.spacer(36),
+        ui.button(WIDGET_ID_ADD, "Сохранить", PRIMARY, fill, 54),
         ui.when(st.status[0] != '\0',
-            ui.spacer(Spacer(h: 12)),
-            ui.text(st.status.ptr,
-                    Text(scale: 0.85f, style: st.status_role, w: fill)))));
+            ui.spacer(12),
+            ui.text(st.status.ptr, 0.85f, st.status_role,
+                    START, fill))));
 }
 
 /* ======================== События ======================== */

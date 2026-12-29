@@ -9,8 +9,7 @@ import client.runtime.session;
 import client.runtime.scene_writer;
 import client.links.phone;
 import ui = client.ui_kit.ui;
-import client.ui_kit.ui : Box, Text, Button, Rect, Spacer,
-    START, CENTER, STRETCH, TEXT, SUCCESS, DANGER, SURFACE, fill;
+import client.ui_kit.ui : START, CENTER, STRETCH, TEXT, SUCCESS, DANGER, SURFACE, fill;
 /* цвета берутся из серверной темы (protocol/theme.h) */
 
 enum int WIDGET_ID_ENDCALL = 1;
@@ -26,32 +25,22 @@ private void render_screen(void* ctx, Client* cli) {
     CallScreen* st = cast(CallScreen*)ctx;
     scene_begin(cli);
 
-    ui.build(cli, ui.column(Box(size: fill, cross: STRETCH),
-        ui.stack(Box(pad: 12, main: CENTER, cross: CENTER,
-                     w: fill, h: 120),
-            ui.text(st.contact_phone,
-                    Text(scale: (2.0f / 1.5f) * 1.25f,
-                         style: TEXT, textAlign: CENTER, w: fill))),
+    ui.build(cli, ui.column(fill, STRETCH,
+        ui.stack(fill, 120, CENTER, CENTER, 12,
+            ui.text(st.contact_phone, (2.0f / 1.5f) * 1.25f,
+                    TEXT, CENTER, fill)),
 
-        ui.stack(Box(w: fill, h: 338),
-            ui.rect(Rect(style: SURFACE, radius: 16,
-                         w: fill, h: fill)),
+        ui.stack(fill, 338,
+            ui.rect(SURFACE, 16, fill, fill),
 
-            ui.column(Box(main: START, cross: CENTER,
-                          pad_l: 24, pad_t: 32,
-                          pad_r: 24, pad_b: 0,
-                          w: fill, h: fill),
-                ui.text(cast(const(char)*)"Идёт вызов...",
-                        Text(scale: 0.85f, style: SUCCESS,
-                             textAlign: CENTER, w: fill)),
-                ui.spacer(Spacer(h: 16)),
-                ui.text(st.contact_name,
-                        Text(scale: 1.35f, style: TEXT,
-                             textAlign: CENTER, w: fill, h: 162,
-                             wrap: true)),
-                ui.button(WIDGET_ID_ENDCALL,
-                          cast(const(char)*)"Завершить",
-                          Button(style: DANGER, w: 280, h: 52))))));
+            ui.column(fill, fill, START, CENTER, 24, 32, 24, 0,
+                ui.text("Идёт вызов...", 0.85f,
+                        SUCCESS, CENTER, fill),
+                ui.spacer(16),
+                ui.text(st.contact_name, 1.35f, TEXT,
+                        CENTER, fill, 162, true),
+                ui.button(WIDGET_ID_ENDCALL, "Завершить",
+                          DANGER, 280, 52)))));
 }
 
 private void end_call(CallScreen* st) {

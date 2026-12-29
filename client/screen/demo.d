@@ -9,9 +9,8 @@ import client.runtime.session;
 import client.runtime.scene_writer;
 import client.runtime.image;
 import ui = client.ui_kit.ui;
-import client.ui_kit.ui : Box, Row, Text, Button, ListView, Rect, Image,
-    CENTER, STRETCH, SPACE_BETWEEN, TEXT, TEXT_SOFT, MUTED, SUCCESS,
-    PRIMARY, INFO, DANGER, SURFACE, fill, weight;
+import client.ui_kit.ui : CENTER, STRETCH, SPACE_BETWEEN, TEXT, TEXT_SOFT,
+    MUTED, SUCCESS, PRIMARY, INFO, DANGER, SURFACE, fill, weight;
 /* цвета берутся из серверной темы (protocol/theme.h) */
 
 enum int WIDGET_ID_BTN_PAY  = 0;
@@ -70,52 +69,39 @@ private void render_screen(void* ctx, Client* cli) {
 
     scene_begin(cli);
 
-    ui.build(cli, ui.column(Box(pad: 16, gap: 12, cross: STRETCH,
-                                size: fill),
+    ui.build(cli, ui.column(fill, STRETCH, 16, 12,
         /* Шапка: фон + строка с заголовком и часами */
-        ui.stack(Box(main: CENTER, cross: CENTER, w: fill, h: 64),
-            ui.rect(Rect(style: SURFACE, size: fill)),
-            ui.row(Row(main: SPACE_BETWEEN, cross: CENTER,
-                       pad_x: 16, gap: 8, w: fill, h: fill),
-                ui.text(cast(const(char)*)"ТЕРМИНАЛ САМООБСЛУЖИВАНИЯ",
-                        Text(scale: 1.0f, style: TEXT)),
-                ui.text(clock_str.ptr,
-                        Text(scale: 1.0f, style: SUCCESS)))),
+        ui.stack(fill, 64, CENTER, CENTER,
+            ui.rect(SURFACE, 0, fill, fill),
+            ui.row(fill, fill, SPACE_BETWEEN, CENTER, 16, 8,
+                ui.text("ТЕРМИНАЛ САМООБСЛУЖИВАНИЯ", 1.0f, TEXT),
+                ui.text(clock_str.ptr, 1.0f, SUCCESS))),
 
         /* Карточка с поясняющим текстом */
-        ui.stack(Box(main: CENTER, cross: CENTER, w: fill),
-            ui.rect(Rect(style: SURFACE, radius: 12,
-                         w: fill, h: fill)),
-            ui.column(Box(pad: 16, gap: 6, w: fill, h: fill),
-                ui.text(cast(const(char)*)
-                        "Прямоугольники + виджеты на стороне сервера (ES 3.0)",
-                        Text(scale: 0.85f, style: TEXT_SOFT)),
-                ui.text(cast(const(char)*)
-                        "Button и ListView раскладываются в rects + glyphs",
-                        Text(scale: 0.80f, style: MUTED)))),
+        ui.stack(fill, CENTER, CENTER,
+            ui.rect(SURFACE, 12, fill, fill),
+            ui.column(fill, fill, 16, 6,
+                ui.text("Прямоугольники + виджеты на стороне сервера (ES 3.0)",
+                        0.85f, TEXT_SOFT),
+                ui.text("Button и ListView раскладываются в rects + glyphs",
+                        0.80f, MUTED))),
 
         /* Кнопки */
-        ui.column(Box(gap: 12, cross: STRETCH, w: fill),
-            ui.row(Row(gap: 12, w: fill),
-                ui.button(WIDGET_ID_BTN_PAY,
-                          cast(const(char)*)"Оплатить",
-                          Button(style: PRIMARY,
-                                 w: weight(1), h: 56)),
-                ui.button(WIDGET_ID_BTN_REC,
-                          cast(const(char)*)"Печать чека",
-                          Button(style: INFO,
-                                 w: weight(1), h: 56))),
-            ui.button(WIDGET_ID_BTN_CAN,
-                      cast(const(char)*)"Отмена операции",
-                      Button(style: DANGER, w: fill, h: 56))),
+        ui.column(fill, 12, STRETCH,
+            ui.row(fill, 12,
+                ui.button(WIDGET_ID_BTN_PAY, "Оплатить",
+                          PRIMARY, weight(1), 56),
+                ui.button(WIDGET_ID_BTN_REC, "Печать чека",
+                          INFO, weight(1), 56)),
+            ui.button(WIDGET_ID_BTN_CAN, "Отмена операции",
+                      DANGER, fill, 56)),
 
         /* Список: занимает оставшуюся высоту */
         ui.listView(WIDGET_ID_LISTVIEW, demo_items[],
-                    ListView(selected: st.selected_index,
-                             w: fill, h: weight(1), minH: 120)),
+                    st.selected_index, fill, weight(1), 120),
 
         ui.when(cli.img_loaded != 0,
-            ui.image(Image(w: fill, h: 200)))));
+            ui.image(fill, 200))));
 }
 
 private void on_event(void* ctx, Client* cli, const(GuiEvent)* ev) {

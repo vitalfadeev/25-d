@@ -211,7 +211,21 @@ struct OptionalNode(Children...) {
 
 /* ======================== Конструкторы узлов ======================== */
 
-TextNode text(const(char)* value, Text cfg = Text.init) {
+TextNode text(const(char)* value, Text cfg) {
+    return TextNode(value, cfg);
+}
+
+TextNode text(const(char)* value, float scale = 1.0f,
+              uint32_t style = TEXT, uint8_t textAlign = START,
+              SizeSpec w = 0.0f, SizeSpec h = 0.0f,
+              bool wrap = false) {
+    Text cfg;
+    cfg.scale = scale;
+    cfg.style = style;
+    cfg.textAlign = textAlign;
+    cfg.w = w;
+    cfg.h = h;
+    cfg.wrap = wrap;
     return TextNode(value, cfg);
 }
 
@@ -220,12 +234,44 @@ ButtonNode button(int32_t id, const(char)* label,
     return ButtonNode(id, label, cfg);
 }
 
+ButtonNode button(int32_t id, const(char)* label,
+                  uint32_t style, SizeSpec w, SizeSpec h,
+                  float glass = 1.0f) {
+    Button cfg;
+    cfg.style = style;
+    cfg.w = w;
+    cfg.h = h;
+    cfg.glass = glass;
+    return ButtonNode(id, label, cfg);
+}
+
 ListViewNode listView(int32_t id, const(char)*[] items,
                       ListView cfg = ListView.init) {
     return ListViewNode(id, items, cfg);
 }
 
+ListViewNode listView(int32_t id, const(char)*[] items,
+                      int32_t selected, SizeSpec w, SizeSpec h,
+                      float minH = 0.0f) {
+    ListView cfg;
+    cfg.selected = selected;
+    cfg.w = w;
+    cfg.h = h;
+    cfg.minH = minH;
+    return ListViewNode(id, items, cfg);
+}
+
 RectNode rect(Rect cfg = Rect.init) {
+    return RectNode(cfg);
+}
+
+RectNode rect(uint32_t style, float radius = 0.0f,
+              SizeSpec w = 0.0f, SizeSpec h = 0.0f) {
+    Rect cfg;
+    cfg.style = style;
+    cfg.radius = radius;
+    cfg.w = w;
+    cfg.h = h;
     return RectNode(cfg);
 }
 
@@ -234,7 +280,25 @@ TextlineNode textline(int32_t id, const(char)* value,
     return TextlineNode(id, value, cfg);
 }
 
+TextlineNode textline(int32_t id, const(char)* value,
+                      uint32_t style, bool focused,
+                      SizeSpec w, SizeSpec h) {
+    Textline cfg;
+    cfg.style = style;
+    cfg.focused = focused;
+    cfg.w = w;
+    cfg.h = h;
+    return TextlineNode(id, value, cfg);
+}
+
 ImageNode image(Image cfg = Image.init) {
+    return ImageNode(cfg);
+}
+
+ImageNode image(SizeSpec w, SizeSpec h) {
+    Image cfg;
+    cfg.w = w;
+    cfg.h = h;
     return ImageNode(cfg);
 }
 
@@ -242,27 +306,213 @@ SpacerNode spacer(Spacer cfg = Spacer.init) {
     return SpacerNode(cfg);
 }
 
-ColumnNode!(Children) column(Children...)(Box cfg, Children children) {
+SpacerNode spacer(SizeSpec h) {
+    Spacer cfg;
+    cfg.h = h;
+    return SpacerNode(cfg);
+}
+
+ColumnNode!(Children) column(Children...)(Box cfg, Children children)
+        if (allUiNodes!Children) {
     return ColumnNode!(Children)(cfg, children);
 }
 
-RowNode!(Children) row(Children...)(Row cfg, Children children) {
+ColumnNode!(Children) column(Children...)(SizeSpec size, uint8_t cross,
+                                         Children children)
+        if (allUiNodes!Children) {
+    Box cfg;
+    cfg.size = size;
+    cfg.cross = cross;
+    return ColumnNode!(Children)(cfg, children);
+}
+
+ColumnNode!(Children) column(Children...)(SizeSpec w, float gap,
+                                         uint8_t cross,
+                                         Children children)
+        if (allUiNodes!Children) {
+    Box cfg;
+    cfg.w = w;
+    cfg.gap = gap;
+    cfg.cross = cross;
+    return ColumnNode!(Children)(cfg, children);
+}
+
+ColumnNode!(Children) column(Children...)(SizeSpec size, uint8_t cross,
+                                         float pad, float gap,
+                                         Children children)
+        if (allUiNodes!Children) {
+    Box cfg;
+    cfg.size = size;
+    cfg.cross = cross;
+    cfg.pad = pad;
+    cfg.gap = gap;
+    return ColumnNode!(Children)(cfg, children);
+}
+
+ColumnNode!(Children) column(Children...)(SizeSpec w, SizeSpec h,
+                                         float pad, float gap,
+                                         Children children)
+        if (allUiNodes!Children) {
+    Box cfg;
+    cfg.w = w;
+    cfg.h = h;
+    cfg.pad = pad;
+    cfg.gap = gap;
+    return ColumnNode!(Children)(cfg, children);
+}
+
+ColumnNode!(Children) column(Children...)(SizeSpec w, SizeSpec h,
+                                         uint8_t main, uint8_t cross,
+                                         float pad_l, float pad_t,
+                                         float pad_r, float pad_b,
+                                         Children children)
+        if (allUiNodes!Children) {
+    Box cfg;
+    cfg.w = w;
+    cfg.h = h;
+    cfg.main = main;
+    cfg.cross = cross;
+    cfg.pad_l = pad_l;
+    cfg.pad_t = pad_t;
+    cfg.pad_r = pad_r;
+    cfg.pad_b = pad_b;
+    return ColumnNode!(Children)(cfg, children);
+}
+
+RowNode!(Children) row(Children...)(Row cfg, Children children)
+        if (allUiNodes!Children) {
     return RowNode!(Children)(cfg, children);
 }
 
-StackNode!(Children) stack(Children...)(Box cfg, Children children) {
+RowNode!(Children) row(Children...)(SizeSpec w, uint8_t cross,
+                                    float pad_t, float pad_b,
+                                    Children children)
+        if (allUiNodes!Children) {
+    Row cfg;
+    cfg.w = w;
+    cfg.cross = cross;
+    cfg.pad_t = pad_t;
+    cfg.pad_b = pad_b;
+    return RowNode!(Children)(cfg, children);
+}
+
+RowNode!(Children) row(Children...)(SizeSpec w, float gap,
+                                    Children children)
+        if (allUiNodes!Children) {
+    Row cfg;
+    cfg.w = w;
+    cfg.gap = gap;
+    return RowNode!(Children)(cfg, children);
+}
+
+RowNode!(Children) row(Children...)(SizeSpec w, SizeSpec h,
+                                    uint8_t main, uint8_t cross,
+                                    float pad_x, float gap,
+                                    Children children)
+        if (allUiNodes!Children) {
+    Row cfg;
+    cfg.w = w;
+    cfg.h = h;
+    cfg.main = main;
+    cfg.cross = cross;
+    cfg.pad_x = pad_x;
+    cfg.gap = gap;
+    return RowNode!(Children)(cfg, children);
+}
+
+StackNode!(Children) stack(Children...)(Box cfg, Children children)
+        if (allUiNodes!Children) {
     return StackNode!(Children)(cfg, children);
 }
 
-GridNode!(Children) grid(Children...)(Grid cfg, Children children) {
+StackNode!(Children) stack(Children...)(SizeSpec w,
+                                       uint8_t main, uint8_t cross,
+                                       Children children)
+        if (allUiNodes!Children) {
+    Box cfg;
+    cfg.w = w;
+    cfg.main = main;
+    cfg.cross = cross;
+    return StackNode!(Children)(cfg, children);
+}
+
+StackNode!(Children) stack(Children...)(SizeSpec w, SizeSpec h,
+                                       uint8_t main, uint8_t cross,
+                                       Children children)
+        if (allUiNodes!Children) {
+    Box cfg;
+    cfg.w = w;
+    cfg.h = h;
+    cfg.main = main;
+    cfg.cross = cross;
+    return StackNode!(Children)(cfg, children);
+}
+
+StackNode!(Children) stack(Children...)(SizeSpec w, SizeSpec h,
+                                       uint8_t main, uint8_t cross,
+                                       float pad, Children children)
+        if (allUiNodes!Children) {
+    Box cfg;
+    cfg.w = w;
+    cfg.h = h;
+    cfg.main = main;
+    cfg.cross = cross;
+    cfg.pad = pad;
+    return StackNode!(Children)(cfg, children);
+}
+
+private template isUiNode(T) {
+    static if (is(T == TextNode) || is(T == ButtonNode) ||
+               is(T == ListViewNode) || is(T == RectNode) ||
+               is(T == TextlineNode) || is(T == ImageNode) ||
+               is(T == SpacerNode)) {
+        enum bool isUiNode = true;
+    } else static if (is(T == ColumnNode!Args, Args...)) {
+        enum bool isUiNode = true;
+    } else static if (is(T == RowNode!Args, Args...)) {
+        enum bool isUiNode = true;
+    } else static if (is(T == StackNode!Args, Args...)) {
+        enum bool isUiNode = true;
+    } else static if (is(T == GridNode!Args, Args...)) {
+        enum bool isUiNode = true;
+    } else static if (is(T == FlexNode!Args, Args...)) {
+        enum bool isUiNode = true;
+    } else static if (is(T == OptionalNode!Args, Args...)) {
+        enum bool isUiNode = true;
+    } else {
+        enum bool isUiNode = false;
+    }
+}
+
+private template allUiNodes(T...) {
+    static if (T.length == 0) {
+        enum bool allUiNodes = true;
+    } else {
+        enum bool allUiNodes = isUiNode!(T[0]) && allUiNodes!(T[1 .. $]);
+    }
+}
+
+StackNode!(Children) stack(Children...)(SizeSpec w, SizeSpec h,
+                                       Children children)
+        if (allUiNodes!Children) {
+    Box cfg;
+    cfg.w = w;
+    cfg.h = h;
+    return StackNode!(Children)(cfg, children);
+}
+
+GridNode!(Children) grid(Children...)(Grid cfg, Children children)
+        if (allUiNodes!Children) {
     return GridNode!(Children)(cfg, children);
 }
 
-FlexNode!(Children) flex(Children...)(Flex cfg, Children children) {
+FlexNode!(Children) flex(Children...)(Flex cfg, Children children)
+        if (allUiNodes!Children) {
     return FlexNode!(Children)(cfg, children);
 }
 
-OptionalNode!(Children) when(Children...)(bool enabled, Children children) {
+OptionalNode!(Children) when(Children...)(bool enabled, Children children)
+        if (allUiNodes!Children) {
     return OptionalNode!(Children)(enabled, children);
 }
 

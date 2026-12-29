@@ -10,8 +10,7 @@ import client.runtime.scene_writer;
 import client.links.contact;
 import client.links.phone;
 import ui = client.ui_kit.ui;
-import client.ui_kit.ui : Box, Row, Text, Button, ListView,
-    CENTER, STRETCH, TEXT, NEUTRAL, fill, weight;
+import client.ui_kit.ui : CENTER, STRETCH, TEXT, NEUTRAL, fill, weight;
 /* цвета берутся из серверной темы (protocol/theme.h) */
 import ui_widget.style;
 
@@ -208,26 +207,19 @@ private void render_screen(void* ctx, Client* cli) {
         header = st.contacts[st.selected_index].phone.ptr;
     }
 
-    ui.build(cli, ui.column(Box(size: fill, cross: STRETCH),
-        ui.stack(Box(pad: 12, main: CENTER, cross: CENTER,
-                     w: fill, h: HEADER_H),
-            ui.text(header,
-                    Text(scale: (2.0f / 1.5f) * 1.25f,
-                         style: TEXT, textAlign: CENTER, w: fill))),
+    ui.build(cli, ui.column(fill, STRETCH,
+        ui.stack(fill, HEADER_H, CENTER, CENTER, 12,
+            ui.text(header, (2.0f / 1.5f) * 1.25f,
+                    TEXT, CENTER, fill)),
 
         ui.listView(WIDGET_ID_CONTACTS,
                     st.contact_ptrs[0 .. st.count],
-                    ListView(selected: st.selected_index,
-                             w: fill, h: weight(1),
-                             minH: LV_ROW_H + 2.0f * LV_BORDER)),
+                    st.selected_index, fill, weight(1),
+                    LV_ROW_H + 2.0f * LV_BORDER),
 
-        ui.row(Row(cross: STRETCH,
-                   pad_t: ADD_BTN_MARGIN, pad_b: ADD_BTN_MARGIN,
-                   w: fill),
-            ui.button(WIDGET_ID_ADD_BTN,
-                      cast(const(char)*)"Добавить",
-                      Button(style: NEUTRAL, w: fill, h: ADD_BTN_H,
-                             glass: 0.5f)))));
+        ui.row(fill, STRETCH, ADD_BTN_MARGIN, ADD_BTN_MARGIN,
+            ui.button(WIDGET_ID_ADD_BTN, "Добавить",
+                      NEUTRAL, fill, ADD_BTN_H, 0.5f))));
 }
 
 private void on_event(void* ctx, Client* cli, const(GuiEvent)* ev) {
