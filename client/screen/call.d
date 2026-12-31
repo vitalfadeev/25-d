@@ -32,9 +32,9 @@ private void render_screen(void* ctx, Client* cli) {
         ui.stack(fill, 338,
             ui.rect(SURFACE, 16, fill, fill),
             ui.column(fill, fill, START, CENTER, 24, 32, 24, 0,
-                ui.text("Идёт вызов...", 0.85f, SUCCESS, CENTER, fill),
-                ui.spacer(16),
-                ui.text(st.contact_name, 1.35f, TEXT, CENTER, fill, 162, true),
+                /*ui.text("Идёт вызов...", 0.85f, SUCCESS, CENTER, fill),*/
+                /*ui.spacer(16),*/
+                ui.text(st.contact_name, 1.25f, TEXT, CENTER, fill, 210, true),
                 ui.button(WIDGET_ID_ENDCALL, "Завершить", DANGER, 280, 52)))));
 }
 
