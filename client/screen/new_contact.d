@@ -19,7 +19,7 @@ enum int WIDGET_ID_NAME  = 1;
 enum int WIDGET_ID_PHONE = 2;
 enum int WIDGET_ID_ADD   = 3;
 
-enum int NAME_MAX  = 63;
+enum int NAME_MAX  = CONTACT_NAME_MAX - 1;
 enum int PHONE_MAX = 31;
 
 struct NewContactScreen {
@@ -74,7 +74,7 @@ private void on_disconnect(void* ctx) {
 private void submit_contact(NewContactScreen* st) {
     if (st.add_pending) return;
     if (st.name[0] == '\0' || st.phone[0] == '\0') {
-        set_status(st, cast(const(char)*)"Введите имя и телефон", THEME_ROLE_DANGER);
+        set_status(st, cast(const(char)*)"Введите организацию/службу и телефон", THEME_ROLE_DANGER);
         return;
     }
 
@@ -105,7 +105,7 @@ private void render_screen(void* ctx, Client* cli) {
     ui.build(cli, ui.column(fill, fill, START, STRETCH, 24, 50, 24, 24,
         ui.text("Новый контакт", 1.2f, TEXT, CENTER, fill),
         ui.spacer(54),
-        ui.text("Имя", 0.85f, MUTED),
+        ui.text("Организация/служба", 0.85f, MUTED),
         ui.spacer(14),
         ui.textline(WIDGET_ID_NAME, st.name.ptr,
                     INPUT, st.focus == 0, fill, 58),

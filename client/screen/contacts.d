@@ -16,7 +16,7 @@ import ui_widget.style;
 
 enum int WIDGET_ID_CONTACTS = 0;
 enum int WIDGET_ID_ADD_BTN  = 1;
-enum int MAX_CONTACTS       = 256;
+enum int MAX_CONTACTS       = CONTACT_MAX;
 __gshared char[320] g_client3_bin;
 __gshared char[320] g_client4_bin;
 __gshared int g_bins_ready;
@@ -40,9 +40,9 @@ enum float HEADER_H       = 120.0f;
 enum float LV_Y           = HEADER_H;
 
 struct Contact {
-    char[64] name;
-    char[32] phone;
-    char[104] display;
+    char[CONTACT_NAME_MAX] name;
+    char[CONTACT_PHONE_MAX] phone;
+    char[CONTACT_NAME_MAX + 24] display;
 }
 
 struct ContactsScreen {
@@ -233,7 +233,7 @@ private void on_event(void* ctx, Client* cli, const(GuiEvent)* ev) {
             ev.selected_index >= 0 && ev.selected_index < st.count) {
             st.selected_index = ev.selected_index;
             cli.need_redraw = 1;
-            fprintf(stderr, "[Contacts] Выбрана строка: Имя='%s', Телефон='%s' (row %d)\n",
+            fprintf(stderr, "[Contacts] Выбрана строка: Организация/служба='%s', Телефон='%s' (row %d)\n",
                     st.contacts[st.selected_index].name.ptr,
                     st.contacts[st.selected_index].phone.ptr,
                     st.selected_index);

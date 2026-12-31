@@ -71,11 +71,11 @@ private int validate_fields(const(char)* name, size_t name_cap,
                             char* err, size_t err_cap) {
     size_t nl = field_len(name, name_cap);
     if (nl == 0) {
-        snprintf(err, err_cap, "Введите имя");
+        snprintf(err, err_cap, "Введите организацию/службу");
         return -1;
     }
     if (nl >= name_cap) {
-        snprintf(err, err_cap, "Слишком длинное имя");
+        snprintf(err, err_cap, "Слишком длинное название организации");
         return -1;
     }
     size_t pl = field_len(phone, phone_cap);

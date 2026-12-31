@@ -176,7 +176,7 @@ enum uint SCENE_WIDGET_MAX_SIZE = 256;
 struct ClientImageBuffer { uint32_t img_width; uint32_t img_height; uint32_t img_stride; uint32_t img_format; }
 
 // protocol: contact
-enum int CONTACT_NAME_MAX=64; enum int CONTACT_PHONE_MAX=32; enum int CONTACT_MAX=256; enum int CONTACT_TEXT_MAX=128; enum int CONTACT_CLIENTS_MAX=32;
+enum int CONTACT_NAME_MAX=192; enum int CONTACT_PHONE_MAX=32; enum int CONTACT_MAX=128; enum int CONTACT_TEXT_MAX=128; enum int CONTACT_CLIENTS_MAX=32;
 enum uint CONTACT_MSG_ADD=1, CONTACT_MSG_UPDATE=2, CONTACT_MSG_LIST=3, CONTACT_MSG_DELETE=4, CONTACT_MSG_RESULT=5, CONTACT_MSG_LIST_SNAPSHOT=6, CONTACT_MSG_CHANGED_SNAPSHOT=7;
 struct ContactAdd { char[CONTACT_NAME_MAX] name; char[CONTACT_PHONE_MAX] phone; }
 struct ContactUpdate { uint32_t index; uint32_t pad; char[CONTACT_NAME_MAX] name; char[CONTACT_PHONE_MAX] phone; }

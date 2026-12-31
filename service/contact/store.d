@@ -6,8 +6,8 @@ import cimports;
 import sys.paths;
 
 struct ContactEntry {
-    char[CONTACT_NAME_MAX] name;
-    char[CONTACT_PHONE_MAX] phone;
+    char[CONTACT_NAME_MAX] name;   /* Организация/служба */
+    char[CONTACT_PHONE_MAX] phone; /* Телефон */
 }
 
 struct ContactStore {
@@ -16,59 +16,135 @@ struct ContactStore {
     uint64_t ver;
 }
 
+private enum int CSV_MAX_HEADER_COLS = 16;
+private enum int CSV_HEADER_FIELD_MAX = 256;
+
 private struct CsvCtx {
     char[CONTACT_NAME_MAX] cur_name;
     char[CONTACT_PHONE_MAX] cur_phone;
+    char[CSV_HEADER_FIELD_MAX][CSV_MAX_HEADER_COLS] first_fields;
     int col;
     int row_num;
+    int org_col;
+    int phone_col;
     int overflow;
+}
+
+private const(char)* skip_bom(const(char)* s) {
+    const(ubyte)* u = cast(const(ubyte)*)s;
+    if (u[0] == 0xEF && u[1] == 0xBB && u[2] == 0xBF)
+        return s + 3;
+    return s;
+}
+
+private bool header_eq(const(char)* s, const(char)* name) {
+    const(char)* p = skip_bom(s);
+    while (*p == ' ' || *p == '\t') p++;
+    size_t len = strlen(p);
+    while (len > 0 && (p[len - 1] == ' ' || p[len - 1] == '\t')) len--;
+    size_t nlen = strlen(name);
+    if (len != nlen) return false;
+    for (size_t i = 0; i < len; i++) {
+        char a = p[i];
+        char b = name[i];
+        if (a >= 'A' && a <= 'Z') a = cast(char)(a - 'A' + 'a');
+        if (b >= 'A' && b <= 'Z') b = cast(char)(b - 'A' + 'a');
+        if (a != b) return false;
+    }
+    return true;
+}
+
+private bool is_org_header(const(char)* s) {
+    return header_eq(s, "Организация/служба") ||
+           header_eq(s, "организация/служба") ||
+           header_eq(s, "Организация") ||
+           header_eq(s, "организация") ||
+           header_eq(s, "Имя") ||
+           header_eq(s, "имя") ||
+           header_eq(s, "Name") ||
+           header_eq(s, "Название");
+}
+
+private bool is_phone_header(const(char)* s) {
+    return header_eq(s, "Телефон") ||
+           header_eq(s, "телефон") ||
+           header_eq(s, "Phone");
+}
+
+private void copy_field(char* dst, size_t cap, const(char)* src, size_t len) {
+    size_t n = len < cap - 1 ? len : cap - 1;
+    if (n > 0) memcpy(dst, src, n);
+    dst[n] = '\0';
 }
 
 private extern(C) void on_field(void* s, size_t len, void* data) {
     CsvCtx* ctx = cast(CsvCtx*)data;
     const(char)* str = cast(const(char)*)s;
-    if (ctx.col == 0) {
-        size_t n = len < ctx.cur_name.length - 1
-                 ? len : ctx.cur_name.length - 1;
-        if (n > 0) memcpy(ctx.cur_name.ptr, str, n);
-        ctx.cur_name[n] = '\0';
-    } else if (ctx.col == 1) {
-        size_t n = len < ctx.cur_phone.length - 1
-                 ? len : ctx.cur_phone.length - 1;
-        if (n > 0) memcpy(ctx.cur_phone.ptr, str, n);
-        ctx.cur_phone[n] = '\0';
+    if (ctx.row_num == 0) {
+        if (ctx.col < CSV_MAX_HEADER_COLS)
+            copy_field(ctx.first_fields[ctx.col].ptr,
+                       ctx.first_fields[ctx.col].length, str, len);
+    } else if (ctx.col == ctx.org_col) {
+        copy_field(ctx.cur_name.ptr, ctx.cur_name.length, str, len);
+    } else if (ctx.col == ctx.phone_col) {
+        copy_field(ctx.cur_phone.ptr, ctx.cur_phone.length, str, len);
     }
     ctx.col++;
 }
 
+private __gshared ContactStore* g_store;
+
+private void append_contact(CsvCtx* ctx, const(char)* name,
+                            const(char)* phone) {
+    if (g_store.count >= CONTACT_MAX) {
+        ctx.overflow = 1;
+        return;
+    }
+    ContactEntry* e = &g_store.entries[g_store.count];
+    memset(e, 0, ContactEntry.sizeof);
+    snprintf(e.name.ptr, e.name.length, "%s", name);
+    snprintf(e.phone.ptr, e.phone.length, "%s", phone);
+    g_store.count++;
+}
+
 private extern(C) void on_row(int c, void* data) {
+    cast(void)c;
     CsvCtx* ctx = cast(CsvCtx*)data;
-    ctx.row_num++;
-    if (ctx.col > 0 && ctx.cur_name[0] != '\0') {
-        int is_header = (ctx.row_num == 1) &&
-            (strcmp(ctx.cur_name.ptr, "Имя") == 0 ||
-             strcmp(ctx.cur_name.ptr, "имя") == 0 ||
-             strcasecmp(ctx.cur_name.ptr, "name") == 0 ||
-             strcmp(ctx.cur_phone.ptr, "Телефон") == 0 ||
-             strcmp(ctx.cur_phone.ptr, "телефон") == 0);
-        if (!is_header) {
-            if (g_store.count < CONTACT_MAX) {
-                ContactEntry* e = &g_store.entries[g_store.count];
-                memset(e, 0, ContactEntry.sizeof);
-                snprintf(e.name.ptr, e.name.length, "%s", ctx.cur_name.ptr);
-                snprintf(e.phone.ptr, e.phone.length, "%s", ctx.cur_phone.ptr);
-                g_store.count++;
-            } else {
-                ctx.overflow = 1;
+    if (ctx.col > 0) {
+        ctx.row_num++;
+        if (ctx.row_num == 1) {
+            /* Первая непустая строка: определяем колонки по заголовку,
+             * либо считаем её данными (старый CSV без заголовка). */
+            int org = -1;
+            int phone = -1;
+            int cols = ctx.col < CSV_MAX_HEADER_COLS
+                     ? ctx.col : CSV_MAX_HEADER_COLS;
+            for (int i = 0; i < cols; i++) {
+                const(char)* f = cast(const(char)*)ctx.first_fields[i].ptr;
+                if (org < 0 && is_org_header(f)) org = i;
+                else if (phone < 0 && is_phone_header(f)) phone = i;
             }
+            if (org >= 0 || phone >= 0) {
+                ctx.org_col = org >= 0 ? org : 0;
+                ctx.phone_col = phone >= 0 ? phone : 1;
+            } else {
+                ctx.org_col = 0;
+                ctx.phone_col = 1;
+                const(char)* name = cast(const(char)*)ctx.first_fields[0].ptr;
+                const(char)* ph = cols > 1
+                                ? cast(const(char)*)ctx.first_fields[1].ptr
+                                : "";
+                if (name[0] != '\0')
+                    append_contact(ctx, name, ph);
+            }
+        } else if (ctx.cur_name[0] != '\0') {
+            append_contact(ctx, ctx.cur_name.ptr, ctx.cur_phone.ptr);
         }
     }
     ctx.col = 0;
     ctx.cur_name[0] = '\0';
     ctx.cur_phone[0] = '\0';
 }
-
-private __gshared ContactStore* g_store;
 
 int contacts_load(ContactStore* store) {
     g_store = store;
@@ -102,6 +178,8 @@ int contacts_load(ContactStore* store) {
 
     CsvCtx ctx;
     memset(&ctx, 0, CsvCtx.sizeof);
+    ctx.org_col = 0;
+    ctx.phone_col = 1;
 
     char[1024] buf;
     size_t bytes_read;
@@ -138,7 +216,7 @@ int contacts_save(const ContactStore* store) {
         return -1;
     }
     int ok = 1;
-    if (fprintf(fp, "Имя,Телефон\n") < 0) ok = 0;
+    if (fprintf(fp, "Организация/служба,Телефон\n") < 0) ok = 0;
     for (int i = 0; ok && i < store.count; i++) {
         if (csv_fwrite(fp, cast(const(void)*)store.entries[i].name.ptr,
                        strlen(store.entries[i].name.ptr)) != 0 ||

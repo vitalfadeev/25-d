@@ -7,9 +7,9 @@
 #define CONTACT_SOCK_PATH "/tmp/25-d.service.contact.sock"
 #define CONTACT_CSV_PATH  "contact.csv"
 
-#define CONTACT_NAME_MAX    64
+#define CONTACT_NAME_MAX    192 /* Организация/служба (UTF-8) */
 #define CONTACT_PHONE_MAX   32
-#define CONTACT_MAX         256
+#define CONTACT_MAX         128
 #define CONTACT_TEXT_MAX    128
 #define CONTACT_CLIENTS_MAX 32
 
@@ -25,15 +25,15 @@ enum {
 };
 
 typedef struct {
-    char name[CONTACT_NAME_MAX];
-    char phone[CONTACT_PHONE_MAX];
+    char name[CONTACT_NAME_MAX];   /* Организация/служба */
+    char phone[CONTACT_PHONE_MAX]; /* Телефон */
 } ContactAdd;
 
 typedef struct {
     uint32_t index;
     uint32_t pad;
-    char name[CONTACT_NAME_MAX];
-    char phone[CONTACT_PHONE_MAX];
+    char name[CONTACT_NAME_MAX];   /* Организация/служба */
+    char phone[CONTACT_PHONE_MAX]; /* Телефон */
 } ContactUpdate;
 
 typedef struct {
@@ -42,8 +42,8 @@ typedef struct {
 } ContactDelete;
 
 typedef struct {
-    char name[CONTACT_NAME_MAX];
-    char phone[CONTACT_PHONE_MAX];
+    char name[CONTACT_NAME_MAX];   /* Организация/служба */
+    char phone[CONTACT_PHONE_MAX]; /* Телефон */
 } ContactWire;
 
 typedef struct {
