@@ -28,10 +28,10 @@ GUI_SERVER_LIBS_LDC := $(addprefix -L,$(GUI_SERVER_LIBS))
 GUI_SERVER_BIN := server/gui_server
 SERVICE_BIN := service/contact_service
 PHONE_BIN   := service/phone_service
-CLIENT_BIN  := app_client
-CLIENT2_BIN := app_client2
-CLIENT3_BIN := app_client3
-CLIENT4_BIN := app_client4
+CLIENT_BIN  := demo
+CLIENT2_BIN := contacts
+CLIENT3_BIN := call
+CLIENT4_BIN := new_contact
 
 SYS_SRCS := sys/ipc.d sys/utf8.d sys/net.d sys/paths.d
 CORE_SRCS := ui_core/text.d ui_core/color.d ui_core/canvas.d ui_core/scene.d
@@ -80,16 +80,12 @@ LIBS_CLIENT4_LDC := $(addprefix -L,$(LIBS_CLIENT4))
 SERVICE_LIBS_LDC := $(addprefix -L,$(SERVICE_LIBS))
 PHONE_LIBS_LDC   := $(addprefix -L,$(PHONE_LIBS))
 
-.PHONY: all gui_server service phone client client2 client3 client4 clean run help
+.PHONY: all gui_server service phone clean run help
 
 all: $(GUI_SERVER_BIN) $(SERVICE_BIN) $(PHONE_BIN) $(CLIENT_BIN) $(CLIENT2_BIN) $(CLIENT3_BIN) $(CLIENT4_BIN)
 gui_server: $(GUI_SERVER_BIN)
 service: $(SERVICE_BIN) $(PHONE_BIN)
 phone: $(PHONE_BIN)
-client: $(CLIENT_BIN)
-client2: $(CLIENT2_BIN)
-client3: $(CLIENT3_BIN)
-client4: $(CLIENT4_BIN)
 
 $(SOCKET_POLLER_OBJ): server/socket_poller.c server/socket_poller.h
 	$(CC) $(CFLAGS) -std=c11 -pthread -c server/socket_poller.c -o $@ $(SDL3_CFLAGS)
@@ -154,13 +150,13 @@ clean:
 
 help:
 	@echo "Цели:"
-	@echo "  make            — GUI-сервер + сервисы contact/phone + app_client…app_client4"
+	@echo "  make            — GUI-сервер + сервисы contact/phone + demo/contacts/call/new_contact"
 	@echo "  make gui_server — только GUI-сервер server/gui_server"
 	@echo "  make service    — сервисы service/contact_service и service/phone_service"
 	@echo "  make phone      — только сервис телефона service/phone_service"
-	@echo "  make client     — только app_client (демо-сцена)"
-	@echo "  make client2    — только app_client2 (ListView контактов через сервис)"
-	@echo "  make client3    — только app_client3 (экран звонка)"
-	@echo "  make client4    — только app_client4 (форма добавления контакта)"
-	@echo "  make run FNT=…  — запустить сервер, сервисы и app_client2"
+	@echo "  make demo       — только demo (демо-сцена)"
+	@echo "  make contacts   — только contacts (ListView контактов через сервис)"
+	@echo "  make call       — только call (экран звонка)"
+	@echo "  make new_contact — только new_contact (форма добавления контакта)"
+	@echo "  make run FNT=…  — запустить сервер, сервисы и contacts"
 	@echo "  make clean      — удалить бинарники и .o"

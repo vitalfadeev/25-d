@@ -1,7 +1,7 @@
-app_client
-app_client2
-app_client3
-app_client4
+demo
+contacts
+call
+new_contact
 server/gui_server
 service/contact_service
 service/phone_service

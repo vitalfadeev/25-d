@@ -1,4 +1,4 @@
-/* client/screen/new_contact.d — форма добавления контакта (app_client4). */
+/* client/screen/new_contact.d — форма добавления контакта (new_contact). */
 
 module client.screen.new_contact;
 

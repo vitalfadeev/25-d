@@ -1,4 +1,4 @@
-/* client/screen/call.d — экран активного вызова (app_client3). */
+/* client/screen/call.d — экран активного вызова (call). */
 
 module client.screen.call;
 

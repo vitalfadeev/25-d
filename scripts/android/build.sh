@@ -163,17 +163,17 @@ UIKIT=("$ROOT/client/ui_kit/theme.d" "$ROOT/client/ui_kit/layout.d")
 LINKS=("$ROOT/client/links/contact.d" "$ROOT/client/links/phone.d")
 
 ldc2 "${DFLAGS[@]}" "$ROOT/client/screen/contacts.d" "${CLIENT_COMMON[@]}" "${LINKS[@]}" "${UIKIT[@]}" "${LAYOUT_SRCS[@]}" "${WIDGET_SRCS[@]}" \
-  -of="$BIN/app_client2" -gcc="$CC" -L=-L"$UTF8_DIR" -L=-lutf8proc "${LDFLAGS_COMMON[@]}"
+  -of="$BIN/contacts" -gcc="$CC" -L=-L"$UTF8_DIR" -L=-lutf8proc "${LDFLAGS_COMMON[@]}"
 
 ldc2 "${DFLAGS[@]}" "$ROOT/client/screen/call.d" "${CLIENT_COMMON[@]}" "${LINKS[@]}" "${UIKIT[@]}" "${LAYOUT_SRCS[@]}" "${WIDGET_SRCS[@]}" \
-  -of="$BIN/app_client3" -gcc="$CC" -L=-L"$UTF8_DIR" -L=-lutf8proc "${LDFLAGS_COMMON[@]}"
+  -of="$BIN/call" -gcc="$CC" -L=-L"$UTF8_DIR" -L=-lutf8proc "${LDFLAGS_COMMON[@]}"
 
 ldc2 "${DFLAGS[@]}" "$ROOT/client/screen/new_contact.d" "${CLIENT_COMMON[@]}" "${LINKS[@]}" "${UIKIT[@]}" "${LAYOUT_SRCS[@]}" "${WIDGET_SRCS[@]}" \
-  -of="$BIN/app_client4" -gcc="$CC" -L=-L"$UTF8_DIR" -L=-lutf8proc "${LDFLAGS_COMMON[@]}"
+  -of="$BIN/new_contact" -gcc="$CC" -L=-L"$UTF8_DIR" -L=-lutf8proc "${LDFLAGS_COMMON[@]}"
 
 # demo client (needs png) - optional
 ldc2 "${DFLAGS[@]}" "$ROOT/client/screen/demo.d" "$ROOT/client/runtime/image.d" "${CLIENT_COMMON[@]}" "${UIKIT[@]}" "${LAYOUT_SRCS[@]}" "${WIDGET_SRCS[@]}" \
-  -of="$BIN/app_client" -gcc="$CC" -L=-L"$UTF8_DIR" -L=-lutf8proc -L=-L"$PNG_DIR/lib" -L=-lpng16 -L=-L"$ZLIB_DIR/lib" -L=-lz "${LDFLAGS_COMMON[@]}" || echo "WARN: app_client (demo) build failed"
+  -of="$BIN/demo" -gcc="$CC" -L=-L"$UTF8_DIR" -L=-lutf8proc -L=-L"$PNG_DIR/lib" -L=-lpng16 -L=-L"$ZLIB_DIR/lib" -L=-lz "${LDFLAGS_COMMON[@]}" || echo "WARN: demo client build failed"
 
 echo "== build gui server =="
 GUI_SRCS=(

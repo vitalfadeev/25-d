@@ -1,4 +1,4 @@
-/* client/screen/contacts.d — экран списка контактов (app_client2). */
+/* client/screen/contacts.d — экран списка контактов (contacts). */
 
 module client.screen.contacts;
 
@@ -29,8 +29,8 @@ private void copy_bin_path(char* dst, size_t cap, const(char)* envname, const(ch
 
 private void bins_init() {
     if (g_bins_ready) return;
-    copy_bin_path(g_client3_bin.ptr, g_client3_bin.length, "APP_CLIENT3_BIN", "./app_client3");
-    copy_bin_path(g_client4_bin.ptr, g_client4_bin.length, "APP_CLIENT4_BIN", "./app_client4");
+    copy_bin_path(g_client3_bin.ptr, g_client3_bin.length, "APP_CALL_BIN", "./call");
+    copy_bin_path(g_client4_bin.ptr, g_client4_bin.length, "APP_NEW_CONTACT_BIN", "./new_contact");
     g_bins_ready = 1;
 }
 
@@ -70,9 +70,9 @@ private void launch_call_screen(const(char)* name, const(char)* phone) {
     pid_t pid = fork();
     if (pid < 0) { perror("[Contacts] fork"); return; }
     if (pid == 0) {
-        execl(g_client3_bin.ptr, "app_client3", name, phone,
+        execl(g_client3_bin.ptr, "call", name, phone,
               cast(const(char)*)null);
-        perror("[Contacts] execl app_client3");
+        perror("[Contacts] execl call");
         _exit(127);
     }
     fprintf(stderr, "[Contacts] Запущен %s (PID %d) для '%s' (%s)\n",
@@ -84,8 +84,8 @@ private void launch_add_contact_screen() {
     pid_t pid = fork();
     if (pid < 0) { perror("[Contacts] fork"); return; }
     if (pid == 0) {
-        execl(g_client4_bin.ptr, "app_client4", cast(const(char)*)null);
-        perror("[Contacts] execl app_client4");
+        execl(g_client4_bin.ptr, "new_contact", cast(const(char)*)null);
+        perror("[Contacts] execl new_contact");
         _exit(127);
     }
     fprintf(stderr, "[Contacts] Запущен %s (PID %d)\n",

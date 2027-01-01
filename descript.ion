@@ -14,13 +14,13 @@ service/     — микросервисы: runtime/service_runtime.d (общий
 client/      — клиенты: runtime/{types,scene_writer,session,loop,image}.d, links/{contact,phone}.d,
                ui_kit/{theme,layout}.d, screen/{demo,contacts,call,new_contact}.d
 cimports.c   — C-мост для ImportC: системные заголовки, заголовки проекта, обёртки
-Makefile     — сборка через ldc2 в режиме betterC: server/gui_server, сервисы, app_client…app_client4
+Makefile     — сборка через ldc2 в режиме betterC: server/gui_server, сервисы, demo/contacts/call/new_contact
 
 Бинарники:
 server/gui_server       — GUI-сервер (SDL3 + GLES3, сцена, шрифты, ввод)
 service/contact_service — сервис контактов (владелец contact.csv)
 service/phone_service   — сервис телефона (звонки)
-app_client              — демо-экран (картинка)
-app_client2             — список контактов (ListView)
-app_client3             — экран активного звонка
-app_client4             — форма добавления контакта
+demo                    — демо-экран (картинка)
+contacts                — список контактов (ListView)
+call                    — экран активного звонка
+new_contact             — форма добавления контакта

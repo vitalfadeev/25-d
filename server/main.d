@@ -141,8 +141,8 @@ private void maybe_autostart() {
         }
     }
     char[320] p;
-    const(char)*[3] names = ["contact_service", "phone_service", "app_client2"];
-    const(char)*[3] arg0s = ["contact_service", "phone_service", "app_client2"];
+    const(char)*[3] names = ["contact_service", "phone_service", "contacts"];
+    const(char)*[3] arg0s = ["contact_service", "phone_service", "contacts"];
     for (int i = 0; i < 3; i++) {
         if (bindir[0]) {
             snprintf(p.ptr, p.length, "%s/%s", bindir.ptr, names[i]);

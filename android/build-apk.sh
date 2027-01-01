@@ -86,7 +86,7 @@ fi
 # Native libs: SDL3 + gui_server as libmain.so + executables as lib*.so (extractNativeLibs)
 cp "$BUILD/deps/sdl3/lib/libSDL3.so" "$APK_DIR/lib/armeabi-v7a/"
 cp "$BUILD/bin/gui_server" "$APK_DIR/lib/armeabi-v7a/libmain.so"
-for x in contact_service phone_service app_client app_client2 app_client3 app_client4; do
+for x in contact_service phone_service demo contacts call new_contact; do
   if [ -f "$BUILD/bin/$x" ]; then cp "$BUILD/bin/$x" "$APK_DIR/lib/armeabi-v7a/lib${x}.so"; fi
 done
 
